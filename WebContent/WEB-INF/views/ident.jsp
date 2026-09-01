@@ -32,8 +32,13 @@
 	 <div class="col-xl">
        <span class="anchor"></span>
           <div class="card-body">
+			  <c:if test="${not empty session_client_logo}">
+			  <div id="fruit_client_logo_div" class="form-group row mr-0" style="width:100%;text-align:center;margin-bottom:20px;">
+			  <img src="<c:url value="/resources/Images/${session_client_logo}"/>" alt="Client Logo" style="max-height:150px;width:auto;">
+			  </div>
+			  </c:if>
 			  <div id="fruit_ident_div" class="form-group row mr-0" >
-			  <img class="pull-right img-responsive" src="<c:url value="/resources/Images/Ident.png"/>" alt="DOAD Logo" width="150" height="50">
+			  <img class="pull-right img-responsive" src="<c:url value="/resources/Images/Ident.png"/>" alt="DOAD Logo" width="150"ï¿½height="50">
 			  <!-- <img src="https://drive.google.com/uc?export=view&id=1yHkVc8OQqsbey5tsdNrlWkPHPd4t1pGJ"> -->
 			  <!--<img src="FileServet?path=c:\\DOAD_Fruit\Ident.png">  -->
 			  </div>
@@ -44,5 +49,6 @@
 </form:form>
 <input type="hidden" id="matchFileTimeStamp" name="matchFileTimeStamp" value="${session_match.setup.matchFileTimeStamp}"></input>
 <input type="hidden" id="select_page" name="select_page" value="${session_selected_page}"></input>
+<input type="hidden" id="client_logo_file" name="client_logo_file" value="${session_client_logo}"></input>
 </body>
 </html>

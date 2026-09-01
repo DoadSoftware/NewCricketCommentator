@@ -46,5 +46,6 @@
 </form:form>
 <input type="hidden" id="matchFileTimeStamp" name="matchFileTimeStamp" value="${session_match.setup.matchFileTimeStamp}"></input>
 <input type="hidden" id="select_page" name="select_page" value="${session_selected_page}"></input>
+<input type="hidden" id="client_logo_file" name="client_logo_file" value="${session_client_logo}"></input>
 </body>
 </html>

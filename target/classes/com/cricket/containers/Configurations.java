@@ -15,6 +15,9 @@ public class Configurations {
     @XmlElement(name="broadcaster")
     private String broadcaster;
 
+    @XmlElement(name="clientLogo")
+    private String clientLogo;
+
     public Configurations(String filename, String broadcaster) {
 		super();
 		this.filename = filename;
@@ -37,5 +40,11 @@ public class Configurations {
     }
     public void setFilename(String filename) {
         this.filename = filename;
+    }
+    public String getClientLogo() {
+        return clientLogo;
+    }
+    public void setClientLogo(String clientLogo) {
+        this.clientLogo = clientLogo;
     }
 }

@@ -48,12 +48,59 @@
 			    </div>
 			  </div>
 			  <div class="form-group row row-bottom-margin ml-2" style="margin-bottom:5px;">
+			    <label for="select_speed"
+			           class="col-sm-4 col-form-label text-left">
+			        Select Speed
+			    </label>
+			
+			    <div class="col-sm-6 col-md-6">
+			        <select id="select_speed"
+			                name="select_speed"
+			                class="browser-default custom-select custom-select-sm">
+			
+			            <option value="with_speed">With Speed</option>
+			            <option value="without_speed">Without Speed</option>
+			
+			        </select>
+			    </div>
+			</div>
+			<div class="form-group row row-bottom-margin ml-2" style="margin-bottom:5px;">
+			    <label for="select_review"
+			           class="col-sm-4 col-form-label text-left">
+			        Select Review
+			    </label>
+			
+			    <div class="col-sm-6 col-md-6">
+			        <select id="select_review"
+			                name="select_review"
+			                class="browser-default custom-select custom-select-sm">
+			
+			            <option value="with_review">With Review</option>
+			            <option value="without_review">Without Review</option>
+			
+			        </select>
+			    </div>
+			</div>
+			  <div class="form-group row row-bottom-margin ml-2" style="margin-bottom:5px;">
 			    <label for="select_page" class="col-sm-4 col-form-label text-left">Select Page </label>
 			    <div class="col-sm-6 col-md-6">
 			      <select id="select_page" name="select_page" class="browser-default custom-select custom-select-sm">
 			          <option value="ident">Ident</option>
 			          <option value="teams">Double Teams</option>
 			          <option value="fruit">Fruit</option>
+			      </select>
+			    </div>
+			  </div>
+			  <div class="form-group row row-bottom-margin ml-2" style="margin-bottom:5px;">
+			    <label for="select_Client" class="col-sm-4 col-form-label text-left">Select Client </label>
+			    <div class="col-sm-6 col-md-6">
+			      <select id="select_Client" name="select_Client" class="browser-default custom-select custom-select-sm">
+			      		<option value="0"></option>
+			      		<option value="1">BCCI</option>
+			      		<option value="2">Absolute Broadcast</option>
+			      		<option value="3">ICC</option>
+			      		<option value="4">RISE</option>
+			      		<option value="5">WILDTRACK</option>
 			      </select>
 			    </div>
 			  </div>

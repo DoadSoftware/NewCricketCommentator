@@ -13,15 +13,74 @@ function fb_findSquadName(dataToProcess, playerId){
 	];
 	var found = null;
 	lists.forEach(function(list){
-		list.forEach(function(p){ if(p.playerId == playerId){ found = p.ticker_name; } });
+		list.forEach(function(p){ if(p.playerId == playerId){ found = fb_playerName(p); } });
 	});
 	return found;
 }
 
 function fb_currentInning(dataToProcess){
-	var current = null;
-	fb_arr(dataToProcess.match.inning).forEach(function(inn){ if(inn.isCurrentInning == 'YES'){ current = inn; } });
-	return current;
+
+    if(!dataToProcess || !dataToProcess.match || !Array.isArray(dataToProcess.match.inning)){
+        return null;
+    }
+    var innings = dataToProcess.match.inning;
+    if(window.FRUIT_DISPLAY_INNING_NUMBER === undefined){
+        window.FRUIT_DISPLAY_INNING_NUMBER = null;
+    }
+    var currentLoggerInning = null;
+    innings.forEach(function(inn){
+        if(String(inn.isCurrentInning || '').toUpperCase() === 'YES'){
+            currentLoggerInning = inn;
+        }
+    });
+    if(currentLoggerInning && String(currentLoggerInning.inningStatus || '').toLowerCase() === 'start'
+    ){
+        window.FRUIT_DISPLAY_INNING_NUMBER = currentLoggerInning.inningNumber;
+    }
+
+    if(window.FRUIT_DISPLAY_INNING_NUMBER === null){
+        var startedInnings = innings.filter(function(inn){
+            return String(inn.inningStatus || '').toLowerCase() === 'start';
+        });
+        if(startedInnings.length > 0){
+            startedInnings.sort(function(a,b){
+                return Number(a.inningNumber || 0) -  Number(b.inningNumber || 0);
+            });
+            window.FRUIT_DISPLAY_INNING_NUMBER = startedInnings[startedInnings.length - 1].inningNumber;
+        }
+    }
+	
+    if(window.FRUIT_DISPLAY_INNING_NUMBER !== null){
+        var displayInning = null;
+        innings.forEach(function(inn){
+            if(Number(inn.inningNumber) === Number(window.FRUIT_DISPLAY_INNING_NUMBER)
+            ){
+                displayInning = inn;
+            }
+        });
+        if(displayInning){
+            return displayInning;
+        }
+    }
+    return currentLoggerInning;
+}
+
+function fb_numberClass(value) {
+    var text = String(value == null ? '' : value).trim();
+    var length = text.length;
+    if (length <= 4) {
+        return 'fb-number-normal';
+    }
+    if (length === 5) {
+        return 'fb-number-small-1';
+    }
+    if (length === 6) {
+        return 'fb-number-small-2';
+    }
+    if (length === 7) {
+        return 'fb-number-small-3';
+    }
+    return 'fb-number-small-4';
 }
 
 function fb_inningByNumber(dataToProcess, num){
@@ -36,6 +95,98 @@ function fb_statVal(inn, key){
 	return '';
 }
 
+function fb_playerName(player) {
+    if (!player) return '-';
+
+    var ticker = player.ticker_name || '';
+    var abbreviated = player.abbrv_Name || '';
+
+    if (ticker.length > 10 && abbreviated) {
+        return abbreviated;
+    }
+    return ticker || '-';
+}
+
+function fb_formatHowOut(dataToProcess, bc) {
+    if (!bc) return '';
+    var text = bc.howOutText || '';
+    if (!text || !dataToProcess || !dataToProcess.setup) {
+        return text;
+    }
+
+    var players = [];
+    var playerMap = {};
+    function addPlayer(p) {
+        if (!p) return;
+
+        var playerId = p.playerId;
+        if (playerId !== undefined && playerId !== null && playerId !== '') {
+            playerMap[playerId] = p;
+        } else if (p.ticker_name) {
+            players.push(p);
+        }
+    }
+    var squadLists = [ fb_arr(dataToProcess.setup.homeSquad), fb_arr(dataToProcess.setup.homeOtherSquad), fb_arr(dataToProcess.setup.homeSubstitutes),
+        fb_arr(dataToProcess.setup.awaySquad), fb_arr(dataToProcess.setup.awayOtherSquad), fb_arr(dataToProcess.setup.awaySubstitutes)];
+
+    squadLists.forEach(function(list) {
+        list.forEach(function(p) {
+            addPlayer(p);
+        });
+    });
+    fb_arr(dataToProcess.match && dataToProcess.match.inning).forEach(function(inn) {
+        fb_arr(inn.battingCard).forEach(function(bcItem) {
+            if (bcItem && bcItem.player) {
+                addPlayer(bcItem.player);
+            }
+        });
+        fb_arr(inn.bowlingCard).forEach(function(bocItem) {
+            if (bocItem && bocItem.player) {
+                addPlayer(bocItem.player);
+            }
+        });
+    });
+    if (bc.howOutBowler && bc.howOutBowler.playerId) {
+        addPlayer(bc.howOutBowler);
+    }
+
+    if (bc.howOutFielder && bc.howOutFielder.playerId) {
+        addPlayer(bc.howOutFielder);
+    }
+    for (var id in playerMap) {
+        if (playerMap.hasOwnProperty(id)) {
+            players.push(playerMap[id]);
+        }
+    }
+    var uniquePlayers = [];
+    var seenTickers = {};
+
+    players.forEach(function(p) {
+        if (!p || !p.ticker_name) return;
+        var ticker = (p.ticker_name + '').trim();
+        if (!ticker) return;
+        var key = ticker.toUpperCase();
+        if (!seenTickers[key]) {
+            seenTickers[key] = true;
+            uniquePlayers.push(p);
+        }
+    });
+    uniquePlayers.sort(function(a, b) {
+        return (b.ticker_name || '').length -  (a.ticker_name || '').length;
+    });
+    uniquePlayers.forEach(function(p) {
+        var ticker = (p.ticker_name || '').trim();
+        if (!ticker) return;
+        var displayName = fb_playerName(p);
+        if (!displayName || displayName === ticker) {
+            return;
+        }
+        var escapedTicker = ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var regex = new RegExp(escapedTicker, 'gi');
+        text = text.replace(regex, displayName);
+    });
+    return text;
+}
 function fb_teamName(dataToProcess, teamId){
 	if(teamId == dataToProcess.setup.homeTeamId){ return dataToProcess.setup.homeTeam.teamName4; }
 	if(teamId == dataToProcess.setup.awayTeamId){ return dataToProcess.setup.awayTeam.teamName4; }
@@ -44,12 +195,21 @@ function fb_teamName(dataToProcess, teamId){
 
 /* ball-by-ball chip*/
 function fb_ballChip(raw){
-	var txt = (raw + '').trim();
-	var cls = 'fb-ball';
-	if(/^w$/i.test(txt)) cls += ' wicket';
-	else if(/^4$/.test(txt) || /^6$/.test(txt)) cls += ' boundary';
-	else if(/wd|nb/i.test(txt)) cls += ' extra';
-	return '<span class="' + cls + '">' + fb_esc(txt) + '</span>';
+
+    var txt = (raw + '').trim();
+    txt = txt.replace(/PENALTY_[YN]/gi, 'PN');
+    txt = txt.replace(/PN_[YN]/gi, 'PN');
+    var cls = 'fb-ball';
+    if (/^w$/i.test(txt)) {
+        cls += ' wicket';
+    }
+    else if (/^4$/.test(txt) || /^6$/.test(txt)) {
+        cls += ' boundary';
+    }
+    else if (/wd|nb/i.test(txt)) {
+        cls += ' extra';
+    }
+    return '<span class="' + cls + '">' + fb_esc(txt) + '</span>';
 }
 
 /* Required Run Rate*/
@@ -72,6 +232,18 @@ function fb_generateRunRate(runs, overs, balls, numberOfDecimals, ballsPerOver){
 /*Target*/
 function fb_getTargetData(dataToProcess, inn){
 	var ballsPerOver = parseInt(dataToProcess.setup.ballsPerOver, 10) || 6;
+
+	/* DLS/VJD*/
+	var fb_backendTargetRuns = fb_statVal(inn, 'TARGET_RUNS');
+	var fb_backendNeedRuns = fb_statVal(inn, 'NEED_RUNS');
+	var fb_backendNeedBalls = fb_statVal(inn, 'NEED_BALLS');
+	if(fb_backendTargetRuns !== '' && fb_backendNeedRuns !== '' && fb_backendNeedBalls !== ''){
+		return {
+			remaningRuns: parseInt(fb_backendNeedRuns, 10) || 0,
+			remaningBall: parseInt(fb_backendNeedBalls, 10) || 0,
+			ballsPerOver: ballsPerOver
+		};
+	}
 
 	var firstInn = fb_inningByNumber(dataToProcess, 1);
 	var target = firstInn ? ((parseInt(fb_safe(firstInn.totalRuns,'0'),10) || 0) + 1) : 0;
@@ -200,37 +372,167 @@ function renderFruitBoard(dataToProcess){
 	}
 	var tossWinnerTeamId = fb_tossWinnerTeamId();
 
-	/* ---------- batsmen rows (striker / non-striker) ---------- */
-	function batsmanRow(wantStrike, dotsKey){
-		var bc = null;
-		fb_arr(inn.battingCard).forEach(function(b){
-			if(b.status == 'NOT OUT' && b.onStrike == (wantStrike ? 'YES':'NO')){ bc = b; }
-		});
-		if(bc){
-			var dots = fb_statVal(inn, dotsKey).split(',')[0];
-			var pShip = '0(0)';
-			if(fb_arr(inn.partnerships).length > 0){
-				var last = inn.partnerships[inn.partnerships.length-1];
-				pShip = (bc.playerId == last.no)
-					? fb_safe(last.firstBatterRuns,'0') + '(' + fb_safe(last.firstBatterBalls,'0') + ')'
-					: fb_safe(last.secondBatterRuns,'0') + '(' + fb_safe(last.secondBatterBalls,'0') + ')';
-			}
-			return {
-				active:true,
-				name: fb_safe(bc.player && bc.player.ticker_name,'-'),
-				strike: wantStrike,
-				runs: fb_safe(bc.runs,'0'), balls: fb_safe(bc.balls,'0'),
-				fs: fb_safe(bc.fours,'0') + '/' + fb_safe(bc.sixes,'0'),
-				sr: (bc.strikeRate == 0 || bc.strikeRate == undefined) ? '-' : bc.strikeRate,
-				dots: fb_safe(dots,'0'),
-				pship: pShip
-			};
-		}
-		return { active:false, name:'-', strike:false, runs:'0', balls:'0', fs:'0/0', sr:'-', dots:'-', pship:'0(0)' };
-	}
-	var bat1 = batsmanRow(true, 'BATSMAN1DOTS');
-	var bat2 = batsmanRow(false, 'BATSMAN2DOTS');
+	/* ==========================================================
+	   FIXED BATTING SLOTS
+	   ========================================================== */
 
+	var battingSlotKey =  'FRUIT_BATTING_SLOTS_' + inn.inningNumber + '_' + inn.battingTeamId;
+	if (!window.FRUIT_BATTING_SLOTS) {
+	    window.FRUIT_BATTING_SLOTS = {};
+	}
+	if (!window.FRUIT_BATTING_SLOTS[battingSlotKey]) {
+	    window.FRUIT_BATTING_SLOTS[battingSlotKey] = {
+	        slot1: null,
+	        slot2: null
+	    };
+	}
+	var battingSlots = window.FRUIT_BATTING_SLOTS[battingSlotKey];
+	function fb_findBattingPlayer(playerId) {
+	    var found = null;
+	    fb_arr(inn.battingCard).forEach(function(b) {
+	        if (b && b.playerId !== undefined && b.playerId !== null && b.playerId == playerId) {
+	            found = b;
+	        }
+	    });
+	    return found;
+	}
+	function fb_getAllBattingPlayers() {
+	    var players = [];
+	    fb_arr(inn.battingCard).forEach(function(b) {
+	        if (b && b.playerId !== undefined && b.playerId !== null
+	        ) {
+	            players.push(b);
+	        }
+	    });
+	    return players;
+	}
+
+
+	/* ----------------------------------------------------------
+	 INITIALISE THE TWO SLOTS
+	  ----------------------------------------------------------*/
+	if (battingSlots.slot1 === null || battingSlots.slot2 === null
+	) {
+	    var initialBatsmen = [];
+	    fb_arr(inn.battingCard).forEach(function(b) {
+	        if (b && b.status == 'NOT OUT' && b.playerId !== undefined && b.playerId !== null
+	        ) {
+	            initialBatsmen.push(b);
+	        }
+	    });
+
+	    if (battingSlots.slot1 === null && initialBatsmen.length > 0) {
+	        battingSlots.slot1 = initialBatsmen[0].playerId;
+	    }
+	    if (battingSlots.slot2 === null &&  initialBatsmen.length > 1) {
+	        battingSlots.slot2 = initialBatsmen[1].playerId;
+	    }
+	}
+	
+	var allBattingPlayers = fb_getAllBattingPlayers();
+	var newBatsman = null;
+	allBattingPlayers.forEach(function(b) {
+	    if (newBatsman !== null) {
+	        return;
+	    }
+	    if (b.status != 'NOT OUT') {
+	        return;
+	    }
+	    if (b.playerId == battingSlots.slot1 || b.playerId == battingSlots.slot2) {
+	        return;
+	    }
+	    newBatsman = b;
+	});
+
+	/* ----------------------------------------------------------
+	 * SYNCHRONISE THE TWO CURRENT BATTING SLOTS
+	 * ---------------------------------------------------------- */
+
+	var currentBatsmen = [];
+
+	fb_arr(inn.battingCard).forEach(function(b) {
+	    if (!b) {
+	        return;
+	    }
+	    if (b.status == 'NOT OUT' && b.playerId !== undefined && b.playerId !== null) {
+	        currentBatsmen.push(b);
+	    }
+	});
+	var slot1Player = fb_findBattingPlayer(battingSlots.slot1);
+	var slot2Player = fb_findBattingPlayer(battingSlots.slot2);
+
+	var slot1Valid = slot1Player && slot1Player.status == 'NOT OUT';
+	var slot2Valid = slot2Player && slot2Player.status == 'NOT OUT';
+
+	if (!slot1Valid && currentBatsmen.length > 0) {
+	    for (var i = 0; i < currentBatsmen.length; i++) {
+	        if (!slot2Valid || currentBatsmen[i].playerId != battingSlots.slot2) {
+	            battingSlots.slot1 = currentBatsmen[i].playerId;
+	            break;
+	        }
+	    }
+	}
+	slot1Player = fb_findBattingPlayer(battingSlots.slot1);
+	slot2Player = fb_findBattingPlayer(battingSlots.slot2);
+
+	slot1Valid = slot1Player && slot1Player.status == 'NOT OUT';
+	slot2Valid = slot2Player && slot2Player.status == 'NOT OUT';
+
+	if (!slot2Valid && currentBatsmen.length > 0) {
+	    for (var j = 0; j < currentBatsmen.length; j++) {
+	        if (!slot1Valid || currentBatsmen[j].playerId != battingSlots.slot1) {
+	            battingSlots.slot2 = currentBatsmen[j].playerId;
+	            break;
+	        }
+	    }
+	}
+	function batsmanRow(slot, dotsKey) {
+	    var playerId = (slot === 0)  ? battingSlots.slot1 : battingSlots.slot2;
+	    var bc = fb_findBattingPlayer(playerId);
+	    if (!bc) {
+	        return {
+	            active: false, out: false, name: '-', strike: false, runs: '0', balls: '0', fs: '0/0', sr: '-', dots: '-', pship: '0(0)'
+	        };
+	    }
+
+	    /*DOTS*/
+	    var dots = fb_statVal(inn, dotsKey);
+	    if (dots) {
+	        dots = dots.split(',')[0];
+	    } else {
+	        dots = '0';
+	    }
+
+		/* ---------- PARTNERSHIP ---------- */
+		var pShip = '0(0)';
+		if (fb_arr(inn.partnerships).length > 0) {
+		    var last =  inn.partnerships[ inn.partnerships.length - 1];
+		    /* First batter*/
+		    if (String(bc.playerId) === String(last.firstBatterNo)) {
+		        pShip = fb_safe(last.firstBatterRuns, '0') + '(' + fb_safe(last.firstBatterBalls, '0') + ')';
+		    }
+		    /*Second batter*/
+		    else if (String(bc.playerId) === String(last.secondBatterNo)) {
+		        pShip = fb_safe(last.secondBatterRuns, '0') + '(' + fb_safe(last.secondBatterBalls, '0') + ')';
+		    }
+		}
+		return {
+		        active: true,
+		        name: fb_safe(bc.player && fb_playerName(bc.player), '-'),
+		        /** BAT*/
+		        strike: (bc.status == 'NOT OUT' && bc.onStrike == 'YES'),
+		        out: (bc.status == 'OUT'),
+		        runs: fb_safe(bc.runs, '0'),
+		        balls: fb_safe(bc.balls, '0'),
+		        fs: fb_safe(bc.fours, '0') +  '/' +  fb_safe(bc.sixes, '0'),
+		        sr: (bc.strikeRate == 0 ||  bc.strikeRate == undefined) ? '-' : bc.strikeRate,
+		        dots: fb_safe(dots, '0'),
+		        pship: pShip
+		    };
+	}
+
+	var bat1 = batsmanRow(0, 'BATSMAN1DOTS');
+	var bat2 = batsmanRow(1, 'BATSMAN2DOTS');
 	/* ---------- bowlers (current / previous) ---------- */
 	function bowlerRow(kind){
 		var boc = null;
@@ -238,7 +540,7 @@ function renderFruitBoard(dataToProcess){
 		if(boc){
 			return {
 				active:true,
-				name: fb_safe(boc.player && boc.player.ticker_name,'-'),
+				name: fb_safe(boc.player && fb_playerName(boc.player),'-'),
 				current: (kind=='CURRENTBOWLER'),
 				fig: fb_safe(boc.wickets,'0') + '-' + fb_safe(boc.runs,'0'),
 				overs: fb_safe(boc.overs,'0') + '.' + fb_safe(boc.balls,'0'),
@@ -266,8 +568,8 @@ function renderFruitBoard(dataToProcess){
 		var outBc = null;
 		fb_arr(inn.battingCard).forEach(function(b){ if(b.playerId == lastFow.fowPlayerID){ outBc = b; } });
 		if(outBc){
-			lastWicketHtml = fb_safe(outBc.player && outBc.player.ticker_name,'-') + ' &nbsp; ' + fb_safe(outBc.howOutText,'') +
-			    ' &nbsp; <b>' + fb_safe(outBc.runs,'0') + '</b> <span class="fb-lw-balls">(' + fb_safe(outBc.balls,'0') + ')</span>';
+			lastWicketHtml = fb_safe(outBc.player && fb_playerName(outBc.player),'-') + ' &nbsp; ' + fb_formatHowOut(dataToProcess, outBc) + ' &nbsp; <b>' + 
+			    fb_safe(outBc.runs,'0') +  '</b> <span class="fb-lw-balls">(' +  fb_safe(outBc.balls,'0') +  ')</span>';
 		}
 	}
 
@@ -287,82 +589,43 @@ function renderFruitBoard(dataToProcess){
 	var thisOverLabel = 'THIS OVER';
 	fb_arr(inn.bowlingCard).forEach(function(b){ if(b.status == 'LASTBOWLER'){ thisOverLabel = 'LAST OVER'; } });
 	var runsThisOver = fb_statVal(inn, 'ThisOver');
-	console.log('runsThisOver---------------------------------------------------'+runsThisOver);
 	/* last ball speed  */
 	var lastBallSpeed = fb_statVal(inn, 'SPEED');
 	var speedBadgeHtml = lastBallSpeed ? ('<span class="fb-lastball-speed"><i class="fas fa-tachometer-alt"></i>' + fb_esc(lastBallSpeed) + '</span>') : '';
 	var ballsRaw = fb_statVal(inn, 'OVER');
+	var ballCount = ballsRaw ? ballsRaw.split(',').filter(function(b){
+	        return (b + '').trim() !== '';
+	    }).length : 0;
+	var ballChipClass = 'fb-events-normal';
+	if (ballCount > 8 && ballCount <= 10) {
+	    ballChipClass = 'fb-events-small';
+	}
+	else if (ballCount > 10 && ballCount <= 12) {
+	    ballChipClass = 'fb-events-smaller';
+	}
+	else if (ballCount > 12) {
+	    ballChipClass = 'fb-events-tiny';
+	}
 	var ballChips = ballsRaw ? ballsRaw.split(',').map(fb_ballChip).join('') : '';
 	var lastBoundaryBalls = fb_statVal(inn,'BOUNDARY');
 
 	/* ---------- phase wise score ---------- */
-
 	var contextHtml = '';
-
 	if(inn.inningNumber == 1){
-
-	    contextHtml =
-	        '<div class="fb-context">' +
-	        '<div class="fb-ph-title">SCORE BY PHASES</div>' +
-	        '<table>' +
-	        '<tr>' +
-	        '<th>OVERS</th>' +
-	        '<th>' + fb_esc(firstInningsTeamName) + '</th>' +
-	        '</tr>' +
-
-	        '<tr>' +
-	        '<td>1-6</td>' +
-	        '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' +
-	        '</tr>' +
-
-	        '<tr>' +
-	        '<td>7-15</td>' +
-	        '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' +
-	        '</tr>' +
-
-	        '<tr>' +
-	        '<td>16-20</td>' +
-	        '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' +
-	        '</tr>' +
-
-	        '</table>' +
-	        '</div>';
+	    contextHtml = '<div class="fb-context">' +
+			'<div class="fb-ph-title">SCORE BY PHASES</div>' + '<table>' + '<tr>' + '<th>OVERS</th>' + '<th>' + fb_esc(firstInningsTeamName) + '</th>' + '</tr>' +
+	        '<tr>' + '<td>1-6</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>7-15</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>16-20</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' + '</tr>' + '</table>' + '</div>';
 
 	} else {
-
-	    contextHtml =
-	        '<div class="fb-context">' +
-	        '<div class="fb-ph-title">SCORE BY PHASES</div>' +
-	        '<table>' +
-
-	        '<tr>' +
-	        '<th>OVERS</th>' +
-	        '<th>' + fb_esc(firstInningsTeamName) + '</th>' +
-	        '<th>' + fb_esc(secondInningsTeamName) + '</th>' +
-	        '</tr>' +
-
-	        '<tr>' +
-	        '<td>1-6</td>' +
-	        '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' +
-	        '<td>' + fb_safe(fb_statVal(secondInning,'PHASE1'),'-') + '</td>' +
-	        '</tr>' +
-
-	        '<tr>' +
-	        '<td>7-15</td>' +
-	        '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' +
-	        '<td>' + fb_safe(fb_statVal(secondInning,'PHASE2'),'-') + '</td>' +
-	        '</tr>' +
-
-	        '<tr>' +
-	        '<td>16-20</td>' +
-	        '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' +
-	        '<td>' + fb_safe(fb_statVal(secondInning,'PHASE3'),'-') + '</td>' +
-	        '</tr>' +
-
-	        '</table>' +
-	        '</div>';
+	    contextHtml = '<div class="fb-context">' + '<div class="fb-ph-title">SCORE BY PHASES</div>' + '<table>' +
+	        '<tr>' + '<th>OVERS</th>' + '<th>' + fb_esc(firstInningsTeamName) + '</th>' + '<th>' + fb_esc(secondInningsTeamName) + '</th>' + '</tr>' +
+	        '<tr>' + '<td>1-6</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE1'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>7-15</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE2'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>16-20</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE3'),'-') + '</td>' + '</tr>' +
+	        '</table>' +  '</div>';
 	}
-
 	var recentSummary = fb_safe(fb_statVal(inn, 'LAST_30_BALLS'), '');
 	var bottomRightHtml = '<div class="fb-bpanel' + (inn.inningNumber == 1 ? ' fb-projected-panel' : '') + '">';
 
@@ -377,12 +640,9 @@ function renderFruitBoard(dataToProcess){
 	    var projRows = [];
 	    if(psRaw){
 	        var arr = psRaw.split(',');
-	        for(var i = 0;
-	            i + 1 < arr.length && projRows.length < 3;
-	            i += 2){
-	            projRows.push({
-	                score: arr[i],
-	                rate: arr[i + 1]
+	        for(var i = 0;  i + 1 < arr.length && projRows.length < 3; i += 2){
+	            projRows.push({ 
+					score: arr[i], rate: arr[i + 1]
 	            });
 	        }
 	    }
@@ -396,63 +656,53 @@ function renderFruitBoard(dataToProcess){
 	            bottomRightHtml += '<div class="fb-projected-row">' + '<div class="fb-rate">@- RPO</div>' + '<div class="fb-projval">-</div>' + '</div>';
 	        }
 	    }
-
 	    bottomRightHtml += '</div>';
 	   } else {
 	    var equation = fb_safe(fb_statVal(inn, 'EQUATION'),''
 	    );
 		if(equation){
-
 		    var equationText = equation.toUpperCase().trim();
-
 		    /*MATCH RESULT*/
 			   /* SUPER OVER TIED */
-
 			   var superOverTieMatch = equationText.match(/^SUPER\s+OVER\s+TIED\s*-\s*(.+)$/i);
 			   if(superOverTieMatch){
-
 			       var superOverMessage = superOverTieMatch[1].trim();
-
-			       bottomRightHtml +=
-			           '<div class="fb-equation-panel fb-superover-tied-panel">' + '<div class="fb-superover-tied-title">' + 'SUPER OVER TIED' +  '</div>' +
+			       bottomRightHtml += '<div class="fb-equation-panel fb-superover-tied-panel">' + '<div class="fb-superover-tied-title">' + 'SUPER OVER TIED' +  '</div>' +
 			               '<div class="fb-superover-tied-message">' + fb_esc(superOverMessage) + '</div>' + '</div>';
 			   } else {
-				
 			   /*MATCH TIED*/
 			   var tieMatch = equationText.match(/^MATCH\s+TIED\s*-\s*WINNER\s+WILL\s+BE\s+DECIDED\s+BY\s+SUPER\s+OVER$/i);
-
 			   if(tieMatch){
 			       bottomRightHtml += '<div class="fb-equation-panel fb-tie-panel">' + '<div class="fb-tie-title">' + 'MATCH TIED' + '</div>' +
 													 '<div class="fb-tie-message">' + 'WINNER WILL BE DECIDED' + '</div>' +
 			              							 '<div class="fb-tie-box">' + 'BY SUPER OVER' + '</div>' + '</div>';
 				 } else {
 				    var resultMatch = equationText.match( /^(.+?)\s+WIN\s+BY\s+(\d+)\s+(RUNS?|WICKETS?)$/i);
-
 		    if(resultMatch){
-
 		        var resultTeam = resultMatch[1].trim();
 		        var resultNumber = resultMatch[2].trim();
 		        var resultType = resultMatch[3].trim();
-
 		        bottomRightHtml += '<div class="fb-equation-panel fb-result-panel">' + '<div class="fb-result-team">' + fb_esc(resultTeam) + '</div>' +
 											 '<div class="fb-result-winby">' + 'WIN BY' + '</div>' +  '<div class="fb-result-box">' + '<span class="fb-result-number">' + fb_esc(resultNumber) + '</span>' +
 		                   					 '<span class="fb-result-type">' + fb_esc(resultType) + '</span>' + '</div>' + '</div>';
 				 } else {
-
 		        /* ======================================================
 		           NORMAL CHASE EQUATION
 		           ====================================================== */
-
 				   var equationMatch = equationText.match( /^(.+?)\s+NEED\s+(\d+)\s+RUNS?\s+TO\s+WIN\s+FROM\s+(\d+)\s+BALLS?(?:\s*(\(DLS\)))?$/i);
 		        if(equationMatch){
-
 		            var equationTeam = equationMatch[1].trim();
 		            var equationRuns = equationMatch[2].trim();
 		            var equationBalls = equationMatch[3].trim();
 					var runsText = equationRuns === '1' ? 'RUN' : 'RUNS';
 					var ballsText = equationBalls === '1' ? 'BALL' : 'BALLS';
 		            var equationDls = equationMatch[4] ? equationMatch[4].trim() : '';
-
+	            /* DLS/VJD */
+				
+	            var fb_backendDlsType = fb_statVal(inn, 'DLS_TYPE');
+	            if(fb_backendDlsType !== ''){
+	                equationDls = '(' + fb_backendDlsType + ')';
+	            }
 		            bottomRightHtml += '<div class="fb-equation-panel">' + '<div class="fb-equation-team">' + fb_esc(equationTeam) + '</div>' + '<div class="fb-equation-runs">' +
 							'<span class="fb-equation-small">NEED</span>' +'<span class="fb-equation-number">' + fb_esc(equationRuns) +'</span>' +
 							'<span class="fb-equation-small">' + runsText +'</span>'+ '</div>' + '<div class="fb-equation-balls">' +
@@ -524,113 +774,201 @@ function renderFruitBoard(dataToProcess){
 			        }
 			    }
 			});
-	var battingCardHtml = '';
-	fb_arr(battingSquad).forEach(function(p){
-		var bc = null;
-		fb_arr(inn.battingCard).forEach(function(b){ if(b.playerId == p.playerId){ bc = b; } });
-		if(!bc){
-		    var noCardImpactStatus = '';
-		    if (inn.stats && inn.stats['IMPACT_STATUS_' + p.playerId]) {
-		        noCardImpactStatus = inn.stats['IMPACT_STATUS_' + p.playerId];
-		    }
-		    var noCardImpactTag = '';
-		    if (noCardImpactStatus == 'IMP_IN') {
-		        noCardImpactTag = '<span class="fb-impact-tag fb-impact-in">IMP</span>';
-		    } else if (noCardImpactStatus == 'IMP_OUT') {
-		        noCardImpactTag = '<span class="fb-impact-tag fb-impact-out">SUB</span>';
-		    }
-		    battingCardHtml += '<div class="fb-side-player">' + '<span class="fb-p-block">' + '<span class="fb-p-name">' + fb_esc(p.ticker_name) + ' ' + noCardImpactTag +  ' ' +
-		                    '<span class="fb-p-dismiss"></span>' + '</span>' + '</span>' + '<span class="fb-runs-balls"></span>' +  '</div>';
-		    return;
-		}
-		var uiStatus = '';
-		if (inn.stats && inn.stats['BATSMAN_UI_STATUS_' + bc.playerId]) {
-		    uiStatus = inn.stats['BATSMAN_UI_STATUS_' + bc.playerId];
-		}
+			
+			/* ==========================================================
+			   SORT BATTING SQUAD BY ACTUAL BATTING ORDER
+			   ========================================================== */
 
-		var isOut = (bc.status == 'OUT');
-		var isOnStrike = bc.status == 'NOT OUT' && bc.onStrike == 'YES';
-		var isNonStrike = bc.status == 'NOT OUT' && bc.onStrike == 'NO';
-		var isRetiredHurt = (uiStatus == 'RETIRED HURT');
-		var isConcussed = (uiStatus == 'CONCUSSED');
+			var battingOrderMap = {};
+			fb_arr(inn.battingCard).forEach(function(bc, index) {
+			    if (!bc || bc.playerId === undefined || bc.playerId === null) {
+			        return;
+			    }
+			    var position = parseInt(bc.batterPosition, 10);
+			    if (isNaN(position) || position <= 0) {
+			        position = index + 1;
+			    }
+			    battingOrderMap[bc.playerId] = position;
+			});
+			battingSquad.sort(function(a, b) {
+			    var aPosition = battingOrderMap[a.playerId];
+			    var bPosition = battingOrderMap[b.playerId];
+			    /* Both players have batted */
+			    if (aPosition !== undefined && bPosition !== undefined) {
+			        return aPosition - bPosition;
+			    }
+			    /* Player who has batted comes first */
+			    if (aPosition !== undefined) {
+			        return -1;
+			    }
+			    /* Player who has not batted comes later */
+			    if (bPosition !== undefined) {
+			        return 1;
+			    }
+			    /* Neither has batted */
+			    return 0;
+			});
+			
+			var battingCardHtml = '';
 
-		var dismissalLine = isOut ? '<span class="fb-p-dismiss">' + fb_esc(uiStatus || bc.howOutText || 'OUT') + '</span>' : '';
-		var statusLine = '';
-		if (isOut) {
-		    statusLine = dismissalLine;
-		} else if (isRetiredHurt) {
-		    statusLine = '<span class="fb-p-dismiss">RETIRED HURT</span>';
-		} else if (isConcussed) {
-		    statusLine = '<span class="fb-p-dismiss">CONCUSSED</span>';
-		} else if (isOnStrike || isNonStrike) {
-		    statusLine = '<span class="fb-p-dismiss">NOT OUT</span>';
-		} else {
-		    statusLine = '<span class="fb-p-dismiss"></span>';
-		}
-		
-		var impactStatus = '';
-		if (inn.stats && inn.stats['IMPACT_STATUS_' + bc.playerId]) {
-		    impactStatus = inn.stats['IMPACT_STATUS_' + bc.playerId];
-		}
-		var isImpactIn = impactStatus == 'IMP_IN';
-		var isImpactOut = impactStatus == 'IMP_OUT';
-		
-		var impactTag = '';
-		if (isImpactIn) {
-		    impactTag = '<span class="fb-impact-tag fb-impact-in">IMP</span>';
-		} else if (isImpactOut) {
-		    impactTag = '<span class="fb-impact-tag fb-impact-out">SUB</span>';
-		}
-		
-		var rb = '';
+			var sortedBattingCard = fb_arr(inn.battingCard).slice();
 
-		if (isOut || isOnStrike || isNonStrike || isRetiredHurt || isConcussed) {
-		    rb = fb_safe(bc.runs, '0') + '&nbsp;&nbsp;(' + fb_safe(bc.balls, '0') + ')';
-		}
+			sortedBattingCard.sort(function(a, b) {
 
-		battingCardHtml += '<div class="fb-side-player' + ((isOnStrike || isNonStrike) ? ' fb-current' : '') + (isOut ? ' fb-out-row' : '') 
-				+ '">' + '<span class="fb-p-block">' + 		'<span class="fb-p-name">' + fb_esc(p.ticker_name) + ' ' + impactTag + '  ' +
-				statusLine + '</span>' + '</span>' + '<span class="fb-runs-balls">' +rb +  '</span>' + '</div>';
+			    var aPosition = parseInt(a.batterPosition, 10);
+			    var bPosition = parseInt(b.batterPosition, 10);
+
+			    if (isNaN(aPosition) || aPosition <= 0) {
+			        aPosition = 999;
+			    }
+
+			    if (isNaN(bPosition) || bPosition <= 0) {
+			        bPosition = 999;
+			    }
+
+			    return aPosition - bPosition;
+			});
+
+			sortedBattingCard.forEach(function(bc, index) {
+			    if (!bc) {
+			        return;
+			    }
+			    var uiStatus = '';
+			    if (inn.stats && inn.stats['BATSMAN_UI_STATUS_' + bc.playerId]) {
+					uiStatus = inn.stats['BATSMAN_UI_STATUS_' + bc.playerId];
+			    }
+			    var isOut = (bc.status == 'OUT');
+
+			    var isOnStrike = (bc.status == 'NOT OUT' && bc.onStrike == 'YES');
+			    var isNonStrike = (bc.status == 'NOT OUT' && bc.onStrike == 'NO');
+			    var isRetiredHurt = (uiStatus == 'RETIRED HURT');
+			    var isConcussed = (uiStatus == 'CONCUSSED');
+				var hasBatted = (bc.status == 'NOT OUT') ||  (bc.status == 'OUT') || isRetiredHurt || isConcussed;
+				
+			    /* ---------- dismissal / status ---------- */
+			    var dismissalText = '';
+			    if (isOut) {
+			        dismissalText = fb_formatHowOut(dataToProcess, bc);
+			        if (!dismissalText) {
+			            dismissalText = uiStatus || 'OUT';
+			        }
+			    }
+			    var statusLine = '';
+			    if (isOut) {
+			        statusLine = '<span class="fb-p-dismiss">' + fb_esc(dismissalText) + '</span>';
+			    } else if (isRetiredHurt) {
+			        statusLine = '<span class="fb-p-dismiss">' + 'RETIRED HURT' + '</span>';
+			    } else if (isConcussed) {
+			        statusLine =  '<span class="fb-p-dismiss">' + 'CONCUSSED' + '</span>';
+			    } else if (isOnStrike || isNonStrike) {
+			        statusLine = '<span class="fb-p-dismiss">' + 'NOT OUT' + '</span>';
+			    } else {
+			        statusLine = '<span class="fb-p-dismiss"></span>';
+			    }
+				
+			    /* ---------- Impact Player ---------- */
+			    var impactStatus = '';
+			    if (inn.stats && inn.stats['IMPACT_STATUS_' + bc.playerId]
+			    ) {
+			        impactStatus = inn.stats['IMPACT_STATUS_' + bc.playerId];
+			    }
+			    var impactTag = '';
+			    if (impactStatus == 'IMP_IN') {
+			        impactTag = '<span class="fb-impact-tag fb-impact-in">' + 'IMP' + '</span>';
+			    } else if (impactStatus == 'IMP_OUT') {
+			        impactTag = '<span class="fb-impact-tag fb-impact-out">' + 'SUB' + '</span>';
+			    }
+				
+			    /* ---------- Runs / Balls ---------- */
+				var rb = hasBatted ? (fb_safe(bc.runs, '0') + '&nbsp;&nbsp;(' + fb_safe(bc.balls, '0') +')' ) : '-';
+			    /* ---------- Build batting row ---------- */
+			    battingCardHtml += '<div class="fb-side-player' + ((isOnStrike || isNonStrike) ? ' fb-current' : '') + (isOut ? ' fb-out-row' : '') + '">' +
+			            '<span class="fb-p-block">' + '<span class="fb-p-name">' + fb_esc(fb_playerName(bc.player)) + ' ' + impactTag +  ' ' + statusLine + '</span>' + '</span>' +
+			            '<span class="fb-runs-balls">' + rb + '</span>' + '</div>';
+			});
+	
+	/* ==========================================================
+	   FIXED BOWLING ORDER
+	   ========================================================== */
+
+	if (!window.FRUIT_BOWLING_ORDER) {
+	    window.FRUIT_BOWLING_ORDER = {};
+	}
+	var bowlingOrderKey = 'FRUIT_BOWLING_ORDER_' + bowlingTeamId;
+	if (!window.FRUIT_BOWLING_ORDER[bowlingOrderKey]) {
+	    window.FRUIT_BOWLING_ORDER[bowlingOrderKey] = {
+	        order: [],
+	        positions: {}
+	    };
+	}
+	var bowlingOrder = window.FRUIT_BOWLING_ORDER[bowlingOrderKey];
+
+	/*
+	 * ----------------------------------------------------------
+	 * REGISTER BOWLERS IN THE ORDER THEY FIRST APPEAR
+	 * ----------------------------------------------------------
+	 */
+	fb_arr(inn.bowlingCard).forEach(function(boc) {
+	    if (!boc || boc.playerId === undefined || boc.playerId === null) {
+	        return;
+	    }
+	    var playerId = String(boc.playerId);
+	    if (bowlingOrder.positions[playerId] !== undefined) {
+	        return;
+	    }
+	    bowlingOrder.positions[playerId] =  bowlingOrder.order.length;
+	    bowlingOrder.order.push(playerId);
+	});
+	bowlingSquad.sort(function(a, b) {
+	    if (!a || !b) {
+	        return 0;
+	    }
+	    var aId = String(a.playerId);
+	    var bId = String(b.playerId);
+	    var aPosition = bowlingOrder.positions[aId];
+	    var bPosition = bowlingOrder.positions[bId];
+
+	    if (aPosition !== undefined && bPosition !== undefined) {
+	        return aPosition - bPosition;
+	    }
+
+	    if (aPosition !== undefined) {
+	        return -1;
+	    }
+	    if (bPosition !== undefined) {
+	        return 1;
+	    }
+	    return 0;
 	});
 
 	var bowlingCardHtml = '';
-	fb_arr(bowlingSquad).forEach(function(p){
-	    var boc = null;
-	    fb_arr(inn.bowlingCard).forEach(function(b){
-	        if (b.playerId == p.playerId) {
-	            boc = b;
-	        }
-	    });
-
-	    /* Get Impact Player status*/
-	    var impactStatus = '';
-	    if (inn.stats && inn.stats['IMPACT_STATUS_' + p.playerId]) {
-	        impactStatus = inn.stats['IMPACT_STATUS_' + p.playerId];
-	    }
-	    var isImpactIn = (impactStatus == 'IMP_IN');
-	    var isImpactOut = (impactStatus == 'IMP_OUT');
-	    var impactTag = '';
-	    if (isImpactIn) {
-	        impactTag = '<span class="fb-impact-tag fb-impact-in">IMP</span>';
-	    } else if (isImpactOut) {
-	        impactTag = '<span class="fb-impact-tag fb-impact-out">SUB</span>';
-	    }
-
+	fb_arr(inn.bowlingCard).forEach(function(boc) {
 	    if (!boc) {
-	       if (isImpactIn || isImpactOut) {
-	            bowlingCardHtml +=  '<div class="fb-side-sub">' + '<span class="fb-bowl-name">' + fb_esc(p.ticker_name) + ' ' + impactTag + '</span>' +
-	                   							 '<span class="fb-bowl-fig">-</span>' + '<span class="fb-bowl-ovr">-</span>' +  '<span class="fb-bowl-dots">-</span>' +
-	                    						'<span class="fb-bowl-econ">-</span>' + '</div>';
-	        }
 	        return;
 	    }
+
+	    /* ---------- Impact Player ---------- */
+	    var impactStatus = '';
+	    if (inn.stats && inn.stats['IMPACT_STATUS_' + boc.playerId]) {
+	        impactStatus = inn.stats['IMPACT_STATUS_' + boc.playerId];
+	    }
+	    var impactTag = '';
+	    if (impactStatus == 'IMP_IN') {
+	        impactTag = '<span class="fb-impact-tag fb-impact-in">' + 'IMP' + '</span>';
+	    } else if (impactStatus == 'IMP_OUT') {
+	        impactTag = '<span class="fb-impact-tag fb-impact-out">' + 'SUB' + '</span>';
+	    }
+	    /* ---------- Current Bowler ---------- */
 	    var isCurrent = (boc.status == 'CURRENTBOWLER');
-	    bowlingCardHtml += '<div class="fb-side-sub' + (isCurrent ? ' fb-current-bowler' : '') +  '">' + '<span class="fb-bowl-name">' + fb_esc(p.ticker_name) + ' ' + impactTag + '</span>' +
-	            						'<span class="fb-bowl-fig">' + fb_safe(boc.wickets,'0') + '-' + fb_safe(boc.runs,'0') + '</span>' +
-							            '<span class="fb-bowl-ovr">' + fb_safe(boc.overs,'0') + '.' + fb_safe(boc.balls,'0') + '</span>' +
-							            '<span class="fb-bowl-dots">' + fb_safe(boc.dots,'0') + '</span>' +
-							            '<span class="fb-bowl-econ">' + (boc.economyRate == 0 || boc.economyRate == undefined ? '-' : boc.economyRate) +'</span>' +
-	        '</div>';
+		
+	    /* ---------- Build bowling row ---------- */
+	    bowlingCardHtml += '<div class="fb-side-sub' + (isCurrent ? ' fb-current-bowler' : '') + '">' + 
+					'<span class="fb-bowl-name">' + fb_esc(fb_playerName(boc.player)) + ' ' + impactTag + '</span>' +
+					'<span class="fb-bowl-fig">' + fb_safe(boc.wickets, '0') + '-' + fb_safe(boc.runs, '0') + '</span>' +
+					'<span class="fb-bowl-ovr">' + fb_safe(boc.overs, '0') + '.' + fb_safe(boc.balls, '0') + '</span>' + 
+					'<span class="fb-bowl-dots">' + fb_safe(boc.dots, '0') + '</span>' +
+	            '<span class="fb-bowl-econ">' + (boc.economyRate == 0 ||  boc.economyRate == undefined ? '-'  : boc.economyRate) +
+	            '</span>' + '</div>';
 	});
 
 	/* ---------- fall of wickets ---------- */
@@ -646,7 +984,7 @@ function renderFruitBoard(dataToProcess){
 	/* ASSEMBLE*/
 	var html = '';
 	html += '<div id="fruit_board">';
-
+	var clientLogoFile = $('#client_logo_file').val();
 	html += '<div class="fb-header">';
 	html += '  <div class="fb-logo" style="display:flex;align-items:center;gap:10px;"><img class="fb-logo-image" style="height:46px;width:auto;max-width:54px;object-fit:contain;display:block;" src="resources/Images/doad_logo_header.png" alt="Design on a Dime"> Design on a Dime</div>';
 	html += '  <div class="fb-title">';
@@ -654,26 +992,55 @@ function renderFruitBoard(dataToProcess){
 	html += '    <div class="fb-match">' + fb_esc(setup.matchIdent).toUpperCase() + ' : ' + fb_esc(setup.homeTeam && setup.homeTeam.teamName4).toUpperCase() 
 	+ ' vs ' + fb_esc(setup.awayTeam && setup.awayTeam.teamName4).toUpperCase() + '</div>';
 	html += '  </div>';
+	if(clientLogoFile){
+		html += '  <div class="fb-client-logo"><img class="fb-client-logo-image" src="resources/Images/' + clientLogoFile + '" alt="Client Logo"></div>';
+	}
 	html += '</div>';
-
 	html += '<div class="fb-grid">';
-
 	/* --- batting table (shared header, 2 rows) --- */
 	html += '<div class="fb-battable"><table>' +
-		'<tr class="fb-tbl-head"><td></td><td>4s/6s</td><td>S/R</td><td>DOTS</td><td>P\'SHIP</td></tr>' +
-		'<tr class="' + (bat1.active?'':'fb-row-empty') + '"><td class="fb-tbl-name">' + bat1.name + ' <b class="fb-tbl-runs">' + bat1.runs + '</b><small>' + bat1.balls + '</small>' 
-		+ (bat1.strike?' <i class="fas fa-arrow-left"></i>':'') + '</td><td>' + bat1.fs + '</td><td>' + bat1.sr + '</td><td>' + bat1.dots + '</td><td>' + bat1.pship + '</td></tr>' +
-		'<tr class="' + (bat2.active?'':'fb-row-empty') + '"><td class="fb-tbl-name">' + bat2.name + ' <b class="fb-tbl-runs">' + bat2.runs + '</b><small>' + bat2.balls + '</small>' 
-		+ (bat2.strike?' <i class="fas fa-arrow-left"></i>':'') + '</td><td>' + bat2.fs + '</td><td>' + bat2.sr + '</td><td>' + bat2.dots + '</td><td>' + bat2.pship + '</td></tr>' +
-		'</table></div>';
+	    '<tr class="fb-tbl-head">' +  '<td class="fb-player-head">BATTER</td>' + '<td>R/B</td>' +
+	        '<td>4s/6s</td>' + '<td>S/R</td>' +	 '<td>DOTS</td>' + '<td>P\'SHIP</td>' +
+	    '</tr>' +
+		'<tr class="' + (!bat1.active ? 'fb-row-empty' : (bat1.out ? 'fb-row-out' : '')) +'">' +
+		    '<td class="fb-tbl-name fb-player-cell">' + '<span class="fb-tbl-player-name">' + bat1.name + '</span>' +
+		        (bat1.strike ? '<img class="fb-striker-bat" src="resources/Images/BAT.png" alt="Striker">' : '') +
+		    '</td>' +
+		    /* RUNS / BALLS */
+			'<td class="fb-tbl-rb">' + '<b class="fb-tbl-runs ' + (String(bat1.runs).length > 3 ? 'fb-tbl-runs-small' : '') + '">' + bat1.runs + '</b>' +
+			    '<small>' + bat1.balls + '</small>' +'</td>' +
+		    /* 4s / 6s */
+			'<td class="fb-bat-4s6s">' +  bat1.fs + '</td>' +
+		    /* STRIKE RATE */
+			'<td class="fb-tbl-sr">' +  bat1.sr + '</td>'+
+		    /* DOTS */
+		    '<td class="fb-bat-dots">' + bat1.dots + '</td>' +
+		    /* PARTNERSHIP */
+			'<td class="fb-tbl-pship">' +  bat1.pship + '</td>'+
+		'</tr>' +
+		'<tr class="' +  (!bat2.active ? 'fb-row-empty' : (bat2.out ? 'fb-row-out' : '')) +'">' +
+		    /* PLAYER */
+		    '<td class="fb-tbl-name fb-player-cell">' + '<span class="fb-tbl-player-name">' + bat2.name + '</span>' +
+		        (bat2.strike ? '<img class="fb-striker-bat" src="resources/Images/BAT.png" alt="Striker">'  : '') +
+		    '</td>' +
+		    /* RUNS / BALLS */
+			'<td class="fb-tbl-rb">' + '<b class="fb-tbl-runs ' + (String(bat2.runs).length > 3 ? 'fb-tbl-runs-small' : '') +  '">' + bat2.runs + '</b>' +
+			    '<small>' +  bat2.balls + '</small>' +'</td>' +
+		    /* 4s / 6s */
+			'<td class="fb-bat-4s6s">' + bat2.fs +'</td>' +
+		    /* STRIKE RATE */
+			'<td class="fb-tbl-sr">' +  bat2.sr + '</td>'+
+		    /* DOTS */
+		    '<td class="fb-bat-dots">' + bat2.dots + '</td>' +
+		    /* PARTNERSHIP */
+			'<td class="fb-tbl-pship">' + bat2.pship + '</td>'+
+		'</tr>' +
+	    '</table></div>';
 
 	/* --- CRR / P'SHIP stacked column --- */
 	if(inn.inningNumber == 2){
 		var targetData = fb_getTargetData(dataToProcess, inn);
-		var rrr = (targetData.remaningRuns <= 0)
-			? '-'
-			: fb_generateRunRate(targetData.remaningRuns, 0, targetData.remaningBall, 2, targetData.ballsPerOver);
-
+		var rrr = (targetData.remaningRuns <= 0) ? '-' : fb_generateRunRate(targetData.remaningRuns, 0, targetData.remaningBall, 2, targetData.ballsPerOver);
 		html += '<div class="fb-crr fb-crr-split">' +
 			'<div class="fb-crr-half"><span class="fb-crr-lab">CRR: </span><span class="fb-crr-val">' + fb_safe(inn.runRate,'-') + '</span></div>' +
 			'<div class="fb-crr-half"><span class="fb-crr-lab">RRR: </span><span class="fb-crr-val">' + rrr + '</span></div>' +
@@ -685,31 +1052,70 @@ function renderFruitBoard(dataToProcess){
 	html += '<div class="fb-pship"><span class="fb-label">P\'SHIP: </span><span class="fb-val">' + (lastPship?fb_safe(lastPship.totalRuns,'0'):'-') + '</span><span class="fb-val-sub">' + (lastPship?fb_safe(lastPship.totalBalls,'0'):'0') + '</span></div>';
 
 	/* --- score box (spans both rows) --- */
+	/* DLS/VJD: revised-overs badge*/
+	var fb_revisedOversBadge = '';
+	var fb_revisedOversVal = fb_statVal(inn, 'REVISED_OVERS');
+	if(fb_revisedOversVal !== ''){
+		fb_revisedOversBadge = '<span class="fb-overs"><span class="fb-overs-lab">REVISED OVERS -</span> <span class="fb-overs-val">' + fb_esc(fb_revisedOversVal) + '</span></span>';
+	}
 	html += '<div class="fb-score">' + (isPowerplay?'<span class="fb-pp-badge">POWERPLAY</span>':'') +
 		'<span class="fb-team">' + fb_esc(battingTeamName).toUpperCase() + '</span>' +
 		'<span class="fb-runs">' + fb_safe(inn.totalRuns,'0') + ((inn.totalWickets>=10)?'':('-'+fb_safe(inn.totalWickets,'0'))) + '</span>' +
-		'<span class="fb-overs"><span class="fb-overs-lab">OVERS -</span> <span class="fb-overs-val">' + fb_safe(oversStat,'0') + '</span></span></div>';
+		'<span class="fb-overs"><span class="fb-overs-lab">OVERS -</span> <span class="fb-overs-val">' + fb_safe(oversStat,'0') + '</span></span>' +
+		fb_revisedOversBadge + '</div>';
 
 		/* --- last wicket + target + since last boundary --- */
-
 		var targetForInfoBar = 0;
+		var targetInfoBarDlsBadge = '';
 		if(inn.inningNumber == 2){
-		    var firstInnForTarget = fb_inningByNumber(dataToProcess, 1);
-		    if(firstInnForTarget){
-		        targetForInfoBar = (parseInt(fb_safe(firstInnForTarget.totalRuns,'0'),10) || 0) + 1;
+		    /* DLS/VJD: prefer backend TARGET_RUNS*/
+		    var fb_backendTargetForInfoBar = fb_statVal(inn, 'TARGET_RUNS');
+		    if(fb_backendTargetForInfoBar !== ''){
+		        targetForInfoBar = parseInt(fb_backendTargetForInfoBar, 10) || 0;
+		        var fb_dlsTypeForInfoBar = fb_statVal(inn, 'DLS_TYPE');
+		        if(fb_dlsTypeForInfoBar !== ''){
+		            targetInfoBarDlsBadge = ' <span class="fb-target-dls">(' + fb_esc(fb_dlsTypeForInfoBar) + ')</span>';
+		        }
+		    } else {
+		        var firstInnForTarget = fb_inningByNumber(dataToProcess, 1);
+		        if(firstInnForTarget){
+		            targetForInfoBar = (parseInt(fb_safe(firstInnForTarget.totalRuns,'0'),10) || 0) + 1;
+		        }
 		    }
 		}
 		html += '<div class="fb-infobar">' +'<span class="fb-lw">' + (lastWicketHtml ? ('<span class="fb-info-lab">LAST WICKET:</span> ' + lastWicketHtml) : '') + '</span>' +
-		    '<span class="fb-info-right">' +(inn.inningNumber == 2 ? '<span class="fb-target-info">' + '<span class="fb-info-lab">TARGET:</span> ' + '<b>' + targetForInfoBar + '</b>' + '</span>' : '') +
+		    '<span class="fb-info-right">' +(inn.inningNumber == 2 ? '<span class="fb-target-info">' + '<span class="fb-info-lab">TARGET:</span> ' + '<b>' + targetForInfoBar + '</b>' + targetInfoBarDlsBadge + '</span>' : '') +
 			 '<span class="fb-sb">' + '<span class="fb-info-lab">SINCE LAST B\'DRY:</span> ' + fb_safe(lastBoundaryBalls,'0') + ' BALLS' + '</span>' + '</span>' + '</div>';
 
 		/* --- bowling table (shared header, 2 rows) --- */
-		html += '<div class="fb-bowltable"><table>' +  '<tr class="fb-tbl-head"><td></td><td>O</td><td>D</td><td>E</td></tr>' + 
-		 '<tr class="' + (bowl1.active ? '' : 'fb-row-empty') + '">' + '<td class="fb-tbl-name">' + bowl1.name + ' <b class="fb-tbl-runs">' + bowl1.fig + '</b>' + (bowl1.current ? ' <i class="fas fa-circle fb-current-bowler"></i>' : '') +
-		        '</td>' + '<td>' + bowl1.overs + '</td>' + '<td>' + bowl1.dots + '</td>' + '<td>' + bowl1.econ + '</td>' + '</tr>' +
- 		 '<tr class="' + (bowl2.active ? '' : 'fb-row-empty') + '">' + '<td class="fb-tbl-name">' + bowl2.name + ' <b class="fb-tbl-runs">' + bowl2.fig + '</b>' + (bowl2.current ? ' <i class="fas fa-circle fb-current-bowler"></i>' : '') +
-		        '</td>' + '<td>' + bowl2.overs + '</td>' + '<td>' + bowl2.dots + '</td>' + '<td>' + bowl2.econ + '</td>' + '</tr>' + 
-		    '</table></div>';
+		html += '<div class="fb-bowltable"><table>' + '<tr class="fb-tbl-head">' +  '<td class="fb-player-head">BOWLER</td>' +
+		        '<td>FIG</td>' +  '<td>O</td>' + '<td>D</td>' + '<td>E</td>' + '</tr>' +
+		    /* ---------- BOWLER 1 ---------- */
+		    '<tr class="' + (bowl1.active ? '' : 'fb-row-empty') +  '">' +  '<td class="fb-tbl-name fb-player-cell">' + '<span class="fb-tbl-player-name">' + bowl1.name + '</span>' +
+		            (bowl1.current ? '<i class="fas fa-circle fb-current-bowler"></i>' : '') +  '</td>' +
+				/* FIGURES */
+				'<td class="fb-bowler-fig">' +  '<b>' + bowl1.fig + '</b>' + '</td>' +
+				/* OVERS */
+				'<td class="fb-bowler-overs">' + bowl1.overs + '</td>' +
+				/* DOTS */
+				'<td class="fb-bowler-dots">' +  bowl1.dots + '</td>' +
+				/* ECONOMY */
+				'<td class="fb-bowler-econ">' +  bowl1.econ + '</td>' +
+		    '</tr>' +
+		    /* ---------- BOWLER 2 ---------- */
+		    '<tr class="' + (bowl2.active ? '' : 'fb-row-empty') + '">' + '<td class="fb-tbl-name fb-player-cell">' +
+		            '<span class="fb-tbl-player-name">' +  bowl2.name + '</span>' + ( bowl2.current ? '<i class="fas fa-circle fb-current-bowler"></i>' : '') + '</td>' +
+
+				/* FIGURES */
+				'<td class="fb-bowler-fig">' + '<b>' + bowl2.fig + '</b>' + '</td>' +
+				/* OVERS */
+				'<td class="fb-bowler-overs">' +  bowl2.overs + '</td>' +
+				/* DOTS */
+				'<td class="fb-bowler-dots">' +  bowl2.dots + '</td>' +
+				/* ECONOMY */
+				'<td class="fb-bowler-econ">' + bowl2.econ + '</td>' +
+		    '</tr>' +
+		'</table></div>';
 
 	/* --- extras box */
 	var extrasHtml = '<div class="fb-speed fb-extras">' +
@@ -718,15 +1124,12 @@ function renderFruitBoard(dataToProcess){
 	extrasCells.forEach(function(c){ extrasHtml += '<span class="fb-ex-cell"><span class="fb-ex-lab">' + c.lab + '</span> <span class="fb-ex-val">' + c.val + '</span></span>'; });
 	extrasHtml += '</span></div></div>';
 	html += extrasHtml;
-
 	/* --- contextual box: phases / target / toss --- */
 	html += contextHtml;
 
-	/* --- extras row (old location, now empty) --- */
-
 	/* --- this over --- */
 	html += '<div class="fb-thisover"><span class="fb-to-label">' + thisOverLabel + '</span><span class="fb-to-runs">' + fb_esc(runsThisOver).toUpperCase() 
-		+ '</span><span class="fb-balls">' + ballChips + '</span></div>';
+	    + '</span><span class="fb-balls ' + ballChipClass + '">' + ballChips + '</span></div>';
 	/* --- stage stats table --- */
 	var firstInningsStats = firstInning;
 	var secondInningsStats = secondInning;
@@ -777,7 +1180,7 @@ function renderFruitBoard(dataToProcess){
 	html += '  <div class="fb-side-bar"><span>' + fb_esc(battingTeamName).toUpperCase() + '</span>' + (battingIsTossWinner ? '<span class="fb-toss-tag">TOSS</span>' : '') + '</div>';
 	html += '  <div class="fb-side-list">' + battingCardHtml + '</div>';
 	html += '  <div class="fb-side-bar fb-side-bar-2"><span>' + fb_esc(bowlingTeamName).toUpperCase() + '</span>' + (bowlingIsTossWinner ? '<span class="fb-toss-tag">TOSS</span>' : '') + '</div>';
-	html += '  <div class="fb-side-sub-head">' + '<span></span>' + '<span>FIG</span>' + '<span>OVR</span>' + '<span>DOTS</span>' + '<span>ECON</span>' +'</div>';
+	html += '  <div class="fb-side-sub-head">' + '<span></span>' + '<span>F</span>' + '<span>O</span>' + '<span>D</span>' + '<span>E</span>' +'</div>';
 	html += '  <div class="fb-side-list fb-side-list-bowl">' + (bowlingCardHtml || '<div class="fb-side-empty">No overs bowled yet</div>') + '</div>';
 	html += '</div>';
 	html += '</div>'; /* /.fb-grid */
