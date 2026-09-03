@@ -1089,7 +1089,7 @@ function renderFruitBoard(dataToProcess){
 
 		/* --- bowling table (shared header, 2 rows) --- */
 		html += '<div class="fb-bowltable"><table>' + '<tr class="fb-tbl-head">' +  '<td class="fb-player-head">BOWLER</td>' +
-		        '<td>FIG</td>' +  '<td>O</td>' + '<td>D</td>' + '<td>E</td>' + '</tr>' +
+		        '<td>F</td>' +  '<td>O</td>' + '<td>D</td>' + '<td>E</td>' + '</tr>' +
 		    /* ---------- BOWLER 1 ---------- */
 		    '<tr class="' + (bowl1.active ? '' : 'fb-row-empty') +  '">' +  '<td class="fb-tbl-name fb-player-cell">' + '<span class="fb-tbl-player-name">' + bowl1.name + '</span>' +
 		            (bowl1.current ? '<i class="fas fa-circle fb-current-bowler"></i>' : '') +  '</td>' +

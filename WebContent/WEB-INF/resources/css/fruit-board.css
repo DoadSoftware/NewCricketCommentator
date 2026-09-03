@@ -220,7 +220,7 @@ font-size: clamp(29px, 2.45vw, 36px);
 border-top:none;
 font-family: var(--spl-font-label);
 font-weight:600;
-font-size: clamp(17px, 1.45vw, 23px);
+font-size: clamp(14px, 1.05vw, 19px);
 color:#5a6272;
 letter-spacing:.3px;
 padding-bottom:3px;
