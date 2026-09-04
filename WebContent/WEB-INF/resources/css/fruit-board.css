@@ -231,7 +231,6 @@ font-size:clamp(29px,3.1vw,36px);
 }
 .fb-bowltable .fb-tbl-name i{ color: var(--spl-red-600); font-size:.75em; margin-right:2px; }
 .fb-battable .fb-tbl-name i{ color: var(--spl-red-600); font-size:.75em; margin-left:2px; }
-.fb-tbl-runs{ font-size:1.25em; margin-left:6px; }
 .fb-battable .fb-tbl-name small{ font-size:.65em; font-weight:600; color:#5a6272; margin-left:2px; }
 .fb-battable tr.fb-row-empty td, .fb-bowltable tr.fb-row-empty td{ color:#aab0bd; font-style:italic; }
 .fb-battable td:first-child, .fb-bowltable td:first-child{ width:38%; }
@@ -300,34 +299,51 @@ font-size:clamp(29px,3.1vw,36px);
 }
 
 /* ==========================================================
-   BATTING PLAYER / FIGURES SEPARATION
+   BATTING R/B
    ========================================================== */
-
-.fb-battable .fb-player-cell {
-    position: relative;
-    width: 100%;
-    white-space: nowrap;
-    padding-right: 42px;
-}
-
-.fb-battable .fb-tbl-player-name {
-    display: inline-block;
-    vertical-align: middle;
-}
 
 .fb-battable .fb-tbl-rb {
     text-align: center;
     white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
 }
 
+/* Normal values - e.g. 40 (20) */
+.fb-battable .fb-tbl-rb.fb-rb-normal {
+    font-size: 1.40em;
+}
+
+/* Slightly longer - e.g. 100 (60) / 280 (188) */
+.fb-battable .fb-tbl-rb.fb-rb-small-1 {
+    font-size: 1.25em;
+}
+
+/* Long values */
+.fb-battable .fb-tbl-rb.fb-rb-small-2 {
+    font-size: 1.15em;
+}
+
+/* Very long values */
+.fb-battable .fb-tbl-rb.fb-rb-small-3 {
+    font-size: 1.05em;
+}
+
+/* RUNS - keep this large */
 .fb-battable .fb-tbl-rb .fb-tbl-runs {
-    display: inline;
+    display: inline-block !important;
+    font-size: 1em !important;
+    white-space: nowrap;
+    vertical-align: baseline;
 }
 
+/* BALLS - smaller than runs, but still readable */
 .fb-battable .fb-tbl-rb small {
-    font-size: 0.65em;
+    display: inline-block !important;
+    font-size: 0.82em !important;
     margin-left: 3px;
     vertical-align: baseline;
+    white-space: nowrap;
 }
 
 .fb-battable .fb-player-head {
@@ -337,15 +353,6 @@ font-size:clamp(29px,3.1vw,36px);
 /* =========================================================
    PLAYER NAME AUTO SIZE
    ========================================================= */
-
-.fb-tbl-runs {
-    font-size: 0.85em;
-    white-space: nowrap;
-}
-
-.fb-tbl-runs-small {
-    font-size: 0.78em !important;
-}
 
 /* Bowler economy */
 .fb-tbl-econ {
@@ -359,7 +366,7 @@ font-size:clamp(29px,3.1vw,36px);
 .fb-tbl-player-name{
     display:inline-block;
     white-space:nowrap;
-    overflow:hidden;
+    overflow:visible;
     text-overflow:clip;
     line-height:1;
     vertical-align:middle;
@@ -421,6 +428,8 @@ font-size:clamp(29px,3.1vw,36px);
 .fb-bowltable .fb-player-cell {
     position: relative;
     white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
     padding-right: 30px;
 }
 
@@ -434,6 +443,9 @@ font-size:clamp(29px,3.1vw,36px);
 .fb-bowltable .fb-tbl-player-name {
     display: inline-block;
     vertical-align: middle;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
 }
 
 .fb-bowltable .fb-tbl-bowl-fig {
@@ -1525,14 +1537,37 @@ font-weight:600; color:#fff;
 border-bottom:1px solid #182a63;
 gap:8px;
 }
-.fb-p-block{ min-width:0; flex:1; }
-.fb-p-name{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fb-p-block{
+    min-width: 0;
+    flex: 1;
+}
+
+.fb-p-name{
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.fb-p-player-name{
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
 .fb-p-dismiss{
-font-family: var(--spl-font-label);
-font-size:.72em; font-weight:500;
-color:#9aa4c4;
-white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-margin-left:8px;
+    display: inline-block;
+    min-width: 0;
+    flex: 1 1 auto;
+    font-family: var(--spl-font-label);
+    font-size: .72em;
+    font-weight: 500;
+    color: #9aa4c4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+    margin-left: 8px;
 }
 .fb-side-player.fb-current{ background: rgba(242,194,48,.18); color: var(--spl-gold-light); }
 .fb-side-player.fb-out-row{ opacity:.85; }
@@ -1548,13 +1583,16 @@ padding:4px 12x;
 }
 .fb-side-list-bowl{ flex:0 1 auto; overflow-y:auto; }
 .fb-side-sub{
-display:flex; justify-content:space-between; align-items:center;
-padding:5px 12px;
-font-family: var(--spl-font-numeric);
-font-size:clamp(11px,1.1vw,15px);
-font-weight:600; color:#fff;
-background: var(--spl-navy-900);
-border-bottom:1px solid #182a63;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 70px 60px 60px 75px;
+    align-items: center;
+    padding: 6px 12px;
+    font-family: var(--spl-font-numeric);
+    font-size: 24px;
+    font-weight: 700;
+    color: #fff;
+    border-bottom: 1px solid #182a63;
+    box-sizing: border-box;
 }
 .fb-side-sub .fb-bowl-figs{ font-size:1.5em; opacity:.9; white-space:nowrap; }
 .fb-side-sub.fb-current-bowler{ background: rgba(242,194,48,.14); color: var(--spl-gold-light); }
@@ -1632,11 +1670,13 @@ grid-template-columns: 1fr 70px 60px 60px 75px;
 }
 /*PLAYER NAME */
 .fb-bowl-name{
-text-align: left;
+    min-width: 0;
+    text-align: left;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
     padding-right: 8px;
+    box-sizing: border-box;
 }
 /*FIG / OVR / DOTS / ECON */
 .fb-bowl-fig,

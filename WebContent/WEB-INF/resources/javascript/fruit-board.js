@@ -1,11 +1,19 @@
-/*FRUIT SCOREBOARD*/
-
 function fb_safe(v, fallback){
 	return (v === undefined || v === null || v === '') ? (fallback === undefined ? '-' : fallback) : v;
 }
 function fb_arr(v){ return Array.isArray(v) ? v : []; }
 function fb_esc(v){ return (v === undefined || v === null) ? '' : (v + ''); }
-
+function fb_fitDismissals() {
+    var dismissals = document.querySelectorAll('.fb-p-dismiss');
+    dismissals.forEach(function (el) {
+        var fontSize = 0.72;
+        el.style.fontSize = fontSize + 'em';
+        while (el.scrollWidth > el.clientWidth && fontSize > 0.45) {
+            fontSize -= 0.02;
+            el.style.fontSize = fontSize + 'em';
+        }
+    });
+}
 function fb_findSquadName(dataToProcess, playerId){
 	var lists = [
 		fb_arr(dataToProcess.setup.homeSquad), fb_arr(dataToProcess.setup.homeOtherSquad), fb_arr(dataToProcess.setup.homeSubstitutes),
@@ -83,6 +91,27 @@ function fb_numberClass(value) {
     return 'fb-number-small-4';
 }
 
+function fb_rbClass(runs, balls) 
+{
+    var textLength =
+        String(runs == null ? '' : runs).length +
+        String(balls == null ? '' : balls).length;
+
+    if (textLength <= 4) {
+        return 'fb-rb-normal';
+    }
+
+    if (textLength <= 6) {
+        return 'fb-rb-small-1';
+    }
+
+    if (textLength <= 8) {
+        return 'fb-rb-small-2';
+    }
+
+    return 'fb-rb-small-3';
+}
+
 function fb_inningByNumber(dataToProcess, num){
 	var res = null;
 	fb_arr(dataToProcess.match.inning).forEach(function(inn){ if(inn.inningNumber == num){ res = inn; } });
@@ -98,13 +127,14 @@ function fb_statVal(inn, key){
 function fb_playerName(player) {
     if (!player) return '-';
 
-    var ticker = player.ticker_name || '';
-    var abbreviated = player.abbrv_Name || '';
+    var tickerName = player.ticker_name || '';
+    var abbreviatedName = player.abbrv_Name || '';
 
-    if (ticker.length > 10 && abbreviated) {
-        return abbreviated;
+    if (tickerName.length > 12 && abbreviatedName) {
+        return abbreviatedName;
     }
-    return ticker || '-';
+
+    return tickerName || '-';
 }
 
 function fb_formatHowOut(dataToProcess, bc) {
@@ -883,10 +913,14 @@ function renderFruitBoard(dataToProcess){
 				var rb = hasBatted ? (fb_safe(bc.runs, '0') + '&nbsp;&nbsp;(' + fb_safe(bc.balls, '0') +')' ) : '-';
 			    /* ---------- Build batting row ---------- */
 			    battingCardHtml += '<div class="fb-side-player' + ((isOnStrike || isNonStrike) ? ' fb-current' : '') + (isOut ? ' fb-out-row' : '') + '">' +
-			            '<span class="fb-p-block">' + '<span class="fb-p-name">' + fb_esc(fb_playerName(bc.player)) + ' ' + impactTag +  ' ' + statusLine + '</span>' + '</span>' +
+			            '<span class="fb-p-block">' + 				'<span class="fb-p-name">' +
+						    '<span class="fb-p-player-name">' 
+								+ fb_esc(fb_playerName(bc.player)) + '</span>' + impactTag + statusLine +
+							'</span>' + 
+						'</span>' +
 			            '<span class="fb-runs-balls">' + rb + '</span>' + '</div>';
 			});
-	
+			
 	/* ==========================================================
 	   FIXED BOWLING ORDER
 	   ========================================================== */
@@ -963,7 +997,10 @@ function renderFruitBoard(dataToProcess){
 		
 	    /* ---------- Build bowling row ---------- */
 	    bowlingCardHtml += '<div class="fb-side-sub' + (isCurrent ? ' fb-current-bowler' : '') + '">' + 
-					'<span class="fb-bowl-name">' + fb_esc(fb_playerName(boc.player)) + ' ' + impactTag + '</span>' +
+					'<span class="fb-bowl-name ' + 
+					    (fb_playerName(boc.player).length > 8 ? 'fb-name-long' : 'fb-name-normal') + '">' + 
+					    fb_esc(fb_playerName(boc.player)) + ' ' + impactTag + 
+					'</span>' +
 					'<span class="fb-bowl-fig">' + fb_safe(boc.wickets, '0') + '-' + fb_safe(boc.runs, '0') + '</span>' +
 					'<span class="fb-bowl-ovr">' + fb_safe(boc.overs, '0') + '.' + fb_safe(boc.balls, '0') + '</span>' + 
 					'<span class="fb-bowl-dots">' + fb_safe(boc.dots, '0') + '</span>' +
@@ -1007,9 +1044,11 @@ function renderFruitBoard(dataToProcess){
 		        (bat1.strike ? '<img class="fb-striker-bat" src="resources/Images/BAT.png" alt="Striker">' : '') +
 		    '</td>' +
 		    /* RUNS / BALLS */
-			'<td class="fb-tbl-rb">' + '<b class="fb-tbl-runs ' + (String(bat1.runs).length > 3 ? 'fb-tbl-runs-small' : '') + '">' + bat1.runs + '</b>' +
-			    '<small>' + bat1.balls + '</small>' +'</td>' +
-		    /* 4s / 6s */
+			'<td class="fb-tbl-rb ' + fb_rbClass(bat1.runs, bat1.balls) + '">' +
+			    '<b class="fb-tbl-runs">' + bat1.runs + '</b>' +
+			    '<small>' + bat1.balls + '</small>' +
+			'</td>' +
+			/* 4s / 6s */
 			'<td class="fb-bat-4s6s">' +  bat1.fs + '</td>' +
 		    /* STRIKE RATE */
 			'<td class="fb-tbl-sr">' +  bat1.sr + '</td>'+
@@ -1024,8 +1063,10 @@ function renderFruitBoard(dataToProcess){
 		        (bat2.strike ? '<img class="fb-striker-bat" src="resources/Images/BAT.png" alt="Striker">'  : '') +
 		    '</td>' +
 		    /* RUNS / BALLS */
-			'<td class="fb-tbl-rb">' + '<b class="fb-tbl-runs ' + (String(bat2.runs).length > 3 ? 'fb-tbl-runs-small' : '') +  '">' + bat2.runs + '</b>' +
-			    '<small>' +  bat2.balls + '</small>' +'</td>' +
+			'<td class="fb-tbl-rb ' + fb_rbClass(bat2.runs, bat2.balls) + '">' +
+			    '<b class="fb-tbl-runs">' + bat2.runs + '</b>' +
+			    '<small>' + bat2.balls + '</small>' +
+			'</td>' +
 		    /* 4s / 6s */
 			'<td class="fb-bat-4s6s">' + bat2.fs +'</td>' +
 		    /* STRIKE RATE */
@@ -1187,6 +1228,7 @@ function renderFruitBoard(dataToProcess){
 	html += '</div>'; /* /#fruit_board */
 
 	$root.html(html);
+	fb_fitDismissals();
 	document.getElementById('fruit_captions_div').style.display = '';
 	fb_fitToViewport();
 }
