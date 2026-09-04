@@ -1124,7 +1124,7 @@ function renderFruitBoard(dataToProcess){
 		        }
 		    }
 		}
-		html += '<div class="fb-infobar">' +'<span class="fb-lw">' + (lastWicketHtml ? ('<span class="fb-info-lab">LAST WICKET:</span> ' + lastWicketHtml) : '') + '</span>' +
+		html += '<div class="fb-infobar">' +'<span class="fb-lw">' + (lastWicketHtml ? ('<span class="fb-info-lab">LAST WKT:</span> ' + lastWicketHtml) : '') + '</span>' +
 		    '<span class="fb-info-right">' +(inn.inningNumber == 2 ? '<span class="fb-target-info">' + '<span class="fb-info-lab">TARGET:</span> ' + '<b>' + targetForInfoBar + '</b>' + targetInfoBarDlsBadge + '</span>' : '') +
 			 '<span class="fb-sb">' + '<span class="fb-info-lab">SINCE LAST B\'DRY:</span> ' + fb_safe(lastBoundaryBalls,'0') + ' BALLS' + '</span>' + '</span>' + '</div>';
 
