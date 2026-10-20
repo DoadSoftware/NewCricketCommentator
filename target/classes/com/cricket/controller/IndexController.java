@@ -31,6 +31,7 @@ import com.cricket.containers.Configurations;
 import com.cricket.containers.Functions;
 import com.cricket.model.BattingCard;
 import com.cricket.model.BowlingCard;
+import com.cricket.model.DaySession;
 import com.cricket.model.EventFile;
 import com.cricket.model.Ground;
 import com.cricket.model.Inning;
@@ -107,6 +108,28 @@ public class IndexController
 			return "";
 		}
 	}
+	
+	// TEST MATCH FOLLOW-ON DETECTION
+	private static int getFollowOnTeamId(MatchAllData matchData) {
+		if (matchData == null || matchData.getSetup() == null || matchData.getMatch() == null
+				|| matchData.getMatch().getInning() == null) {
+			return 0;
+		}
+		String matchType = matchData.getSetup().getMatchType();
+		if (matchType == null || !matchType.equalsIgnoreCase(CricketUtil.TEST)) {
+			return 0;
+		}
+		String followOn = matchData.getSetup().getFollowOn();
+		if (followOn == null || !followOn.equalsIgnoreCase("yes")) {
+			return 0;
+		}
+		for (Inning inn : matchData.getMatch().getInning()) {
+			if (inn != null && inn.getInningNumber() == 2) {
+				return inn.getBattingTeamId();
+			}
+		}
+		return 0;
+	}
 
 	@RequestMapping(value = {"/","/initialise"}, method={RequestMethod.GET,RequestMethod.POST})
 	public String initialisePage(ModelMap model) throws JAXBException
@@ -128,7 +151,7 @@ session_Configurations = new Configurations();
 }
 		return "initialise";
 	}
-	@RequestMapping(value = {"/change_to_teams","change_to_ident","change_to_fruit"}, method={RequestMethod.GET,RequestMethod.POST})
+	@RequestMapping(value = {"/change_to_teams","change_to_ident","change_to_fruit","/change_to_testfruit"}, method={RequestMethod.GET,RequestMethod.POST})
 	public String processUserSelectionData(ModelMap model,HttpServletRequest request)
 					throws IllegalAccessException, InvocationTargetException, JAXBException, StreamWriteException, DatabindException, IOException, URISyntaxException
 	{
@@ -144,7 +167,13 @@ session_Configurations = new Configurations();
 			model.addAttribute("session_match", session_match);
 			model.addAttribute("session_client_logo", getClientLogoFile(session_selected_client));
 			return "ident";
-		}else {
+		}else if (request.getRequestURI().contains("change_to_testfruit")) {
+	        session_selected_page = "testfruit";
+	        model.addAttribute("session_selected_page", session_selected_page);
+	        model.addAttribute("session_match", session_match);
+	        model.addAttribute("session_client_logo", getClientLogoFile(session_selected_client));
+	        return "testfruit";
+	    }else {
 			session_selected_page = "fruit";
 			model.addAttribute("session_selected_page", session_selected_page);
 			model.addAttribute("session_match", session_match);
@@ -1214,6 +1243,8 @@ session_Configurations = new Configurations();
 			return "teams";
 		case "ident":
 			return "ident";
+		case "testfruit":
+		    return "testfruit";
 		}
 		return null;
 	}
@@ -1342,7 +1373,10 @@ session_Configurations = new Configurations();
 				    }
 				    phaseStats.put("BATSMAN_UI_STATUS_" + bc.getPlayerId(),uiStatus);
 				}
+				phaseStats.put("FOLLOW_ON_TEAM_ID", String.valueOf(getFollowOnTeamId(session_match)));
 				inn.setStats(phaseStats);
+				
+				// phase wise score
 				
 				// phase wise score
 				if (inn.getInningNumber() == 1) {
@@ -1418,6 +1452,29 @@ session_Configurations = new Configurations();
 					    }
 					}					
 					stats.put(CricketUtil.OVER + inn.getInningNumber(), CricketFunctions.OverBalls(inn.getTotalOvers(), inn.getTotalBalls()));
+					
+					// NEW BALL DUE
+					int newBallCycleOvers;
+					if(session_match.getMatch().getMatchFinishTime() != null && session_match.getMatch().getMatchFinishTime().getNew_ball_over() != null) {
+						newBallCycleOvers = Integer.valueOf(session_match.getMatch().getMatchFinishTime().getNew_ball_over());
+					} else {
+						newBallCycleOvers = 80;
+					}
+
+					int ballsBowledInInnings = 0;
+//					if(session_match.getMatch().getDaysSessions() != null) {
+//						for(DaySession session : session_match.getMatch().getDaysSessions()) {
+//							if(session != null) {
+//								ballsBowledInInnings += session.getTotalBalls();
+//							}
+//						}
+//					}
+					ballsBowledInInnings = ((inn.getTotalOvers() * 6) + inn.getTotalBalls()) ;
+
+					int ballsPerCycle = newBallCycleOvers * 6;
+					int remainBallsForNewBall = ballsPerCycle - ballsBowledInInnings;
+					stats.put("NEW_BALL_DUE", CricketFunctions.OverBalls(0, remainBallsForNewBall));
+					
 					if(inn.getRunRate() != null && !inn.getRunRate().trim().isEmpty()) {
 					    try {
 					        stats.put("PS", String.join(",", CricketFunctions.projectedScore(session_match)));
@@ -1427,11 +1484,11 @@ session_Configurations = new Configurations();
 					}
 						
 					for(BattingCard bc : inn.getBattingCard()) {
-						if(bc.getStatus().equalsIgnoreCase(CricketUtil.NOT_OUT) && bc.getOnStrike().equalsIgnoreCase(CricketUtil.YES)) {
+						if(CricketUtil.NOT_OUT.equalsIgnoreCase(bc.getStatus()) && CricketUtil.YES.equalsIgnoreCase(bc.getOnStrike())) {
 							stats.put("BATSMAN1DOTS",  CricketFunctions.getScoreTypeData(CricketUtil.BATSMAN,session_match, inn.getInningNumber(), bc.getPlayerId(),",",
 									session_match.getEventFile().getEvents()));
 						}
-						if(bc.getStatus().equalsIgnoreCase(CricketUtil.NOT_OUT) && bc.getOnStrike().equalsIgnoreCase(CricketUtil.NO)) {
+						if(CricketUtil.NOT_OUT.equalsIgnoreCase(bc.getStatus()) && !CricketUtil.YES.equalsIgnoreCase(bc.getOnStrike())) {
 							stats.put("BATSMAN2DOTS",  CricketFunctions.getScoreTypeData(CricketUtil.BATSMAN,session_match, inn.getInningNumber(), bc.getPlayerId(),",",
 									session_match.getEventFile().getEvents()));
 						}
@@ -1526,39 +1583,70 @@ session_Configurations = new Configurations();
 				} else {
 					stats.put("REVISED_OVERS", "");
 				}
-			} else if(inn.getInningNumber() == 2){
-				stats.put("TEAM_ATSTAGE",inn.getTotalRuns() + "-" + inn.getTotalWickets());
-				if(inn.getIsCurrentInning().equalsIgnoreCase(CricketUtil.YES)){
-					String opponentAtStage = CricketFunctions.compareInningData(session_match,"-",1,session_match.getEventFile().getEvents());
-					if(opponentAtStage != null && !opponentAtStage.trim().isEmpty()){
-						stats.put("OPP_ATSTAGE", opponentAtStage);
+			} else if(inn.getInningNumber() == 2 || inn.getInningNumber() == 3 || inn.getInningNumber() == 4){
+				
+				if(inn.getIsCurrentInning().equalsIgnoreCase(CricketUtil.YES) && inn.getInningNumber() >= 2){
+				    String equation = CricketFunctions.GenerateMatchSummaryStatus(inn.getInningNumber(),
+				            session_match, CricketUtil.FULL, "", "", false).getTargetOrResult().toUpperCase();
+
+				    if(equation.contains("MATCH TIED")
+				            && (session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.TEST)
+				                || session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.FC))) {
+				        equation = equation.replace("MATCH TIED", "MATCH DRAW");
+				    }
+
+				    stats.put("EQUATION", equation);
+				    if((inn.getInningNumber() == 3 || inn.getInningNumber() == 4)
+				            && (session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.TEST)
+				                || session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.FC))) {
+				        try {
+				            String bowlingEquation = CricketFunctions.GenerateBowlingTeamEquation(session_match,
+				            		CricketUtil.FULL, "", "", false, true, inn.getInningNumber()).getTargetOrResult().toUpperCase();
+				            if(bowlingEquation.contains("MATCH TIED")) {
+				                bowlingEquation = bowlingEquation.replace("MATCH TIED", "MATCH DRAW");
+				            }
+				            stats.put("EQUATION_BOWLING", bowlingEquation);
+				        } catch (Exception ex) {
+				            System.out.println("Unable to calculate bowling team equation: " + ex.getMessage());
+				        }
+				    }
+				}
+
+				switch(session_match.getSetup().getMatchType()) {
+				case CricketUtil.DT20: case CricketUtil.IT20: case CricketUtil.ODI: case CricketUtil.OD:
+					stats.put("TEAM_ATSTAGE",inn.getTotalRuns() + "-" + inn.getTotalWickets());
+					if(inn.getIsCurrentInning().equalsIgnoreCase(CricketUtil.YES)){
+						String opponentAtStage = CricketFunctions.compareInningData(session_match,"-",1,session_match.getEventFile().getEvents());
+						if(opponentAtStage != null && !opponentAtStage.trim().isEmpty()){
+							stats.put("OPP_ATSTAGE", opponentAtStage);
+						} else {
+							stats.put("OPP_ATSTAGE", "-");
+						}
 					} else {
 						stats.put("OPP_ATSTAGE", "-");
 					}
-				} else {
-					stats.put("OPP_ATSTAGE", "-");
-				}
-				stats.put("EQUATION", CricketFunctions.GenerateMatchSummaryStatus(2, session_match, CricketUtil.FULL, "", "", false).getTargetOrResult().toUpperCase());
-
-				// --- DLS/VJD: revised target overs + DLS/VJD-adjusted target
-				if(session_match.getSetup().getTargetOvers() != null && !session_match.getSetup().getTargetOvers().isEmpty()){
-					stats.put("REVISED_OVERS", (session_match.getSetup().getTargetType() != null && !session_match.getSetup().getTargetType().isEmpty()
-						? session_match.getSetup().getTargetType().trim().toUpperCase() + " " : "") + "(" + session_match.getSetup().getTargetOvers() + ")");
-				} else {
-					stats.put("REVISED_OVERS", "");
-				}
-				if(session_match.getSetup().getTargetType() != null && !session_match.getSetup().getTargetType().isEmpty()){
-					stats.put("DLS_APPLIED", "1");
-					stats.put("DLS_TYPE", session_match.getSetup().getTargetType().trim().toUpperCase());
-				} else {
-					stats.put("DLS_APPLIED", "0");
-					stats.put("DLS_TYPE", "");
-				}
-				com.cricket.model.TargetData dlsTargetData = CricketFunctions.GetTargetData(session_match);
-				stats.put("TARGET_RUNS", String.valueOf(dlsTargetData.getTargetRuns()));
-				stats.put("NEED_RUNS", String.valueOf(dlsTargetData.getRemaningRuns()));
-				stats.put("NEED_BALLS", String.valueOf(dlsTargetData.getRemaningBall()));
-				stats.put("RRR", CricketFunctions.generateRunRate(dlsTargetData.getRemaningRuns(), 0, dlsTargetData.getRemaningBall(), 2, session_match));
+					
+					// --- DLS/VJD: revised target overs + DLS/VJD-adjusted target
+					if(session_match.getSetup().getTargetOvers() != null && !session_match.getSetup().getTargetOvers().isEmpty()){
+						stats.put("REVISED_OVERS", (session_match.getSetup().getTargetType() != null && !session_match.getSetup().getTargetType().isEmpty()
+							? session_match.getSetup().getTargetType().trim().toUpperCase() + " " : "") + "(" + session_match.getSetup().getTargetOvers() + ")");
+					} else {
+						stats.put("REVISED_OVERS", "");
+					}
+					if(session_match.getSetup().getTargetType() != null && !session_match.getSetup().getTargetType().isEmpty()){
+						stats.put("DLS_APPLIED", "1");
+						stats.put("DLS_TYPE", session_match.getSetup().getTargetType().trim().toUpperCase());
+					} else {
+						stats.put("DLS_APPLIED", "0");
+						stats.put("DLS_TYPE", "");
+					}
+					com.cricket.model.TargetData dlsTargetData = CricketFunctions.GetTargetData(session_match);
+					stats.put("TARGET_RUNS", String.valueOf(dlsTargetData.getTargetRuns()));
+					stats.put("NEED_RUNS", String.valueOf(dlsTargetData.getRemaningRuns()));
+					stats.put("NEED_BALLS", String.valueOf(dlsTargetData.getRemaningBall()));
+					stats.put("RRR", CricketFunctions.generateRunRate(dlsTargetData.getRemaningRuns(), 0, dlsTargetData.getRemaningBall(), 2, session_match));
+					break;
+				}	
 			}
 			Inning oppInningForStage = Functions.findOpponentInning(session_match,inn);
 			if(oppInningForStage != null){

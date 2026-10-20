@@ -39,7 +39,7 @@ var FIRST_INNING_DATA = null;
 		}
 		
 	}
-	function processUserSelectionData(whatToProcess,dataToProcess){
+	function processUserSelectionData(whatToProcess,dataToProcess,keyChar){
 		switch (whatToProcess) {
 		case 'LOGGER_FORM_KEYPRESS':
 			switch (dataToProcess) {
@@ -47,47 +47,93 @@ var FIRST_INNING_DATA = null;
 					if($('#select_page').val() == 'teams'){
 						document.teams_form.method = 'post';
 						document.teams_form.action = 'change_to_teams';
-			   			document.teams_form.submit();
+						document.teams_form.submit();
 					}else if($('#select_page').val() == 'ident'){
 						document.ident_form.method = 'post';
 						document.ident_form.action = 'change_to_teams';
-			   			document.ident_form.submit();
+						document.ident_form.submit();
 					}else if($('#select_page').val() == 'fruit'){
 						document.fruit_form.method = 'post';
 						document.fruit_form.action = 'change_to_teams';
-			   			document.fruit_form.submit();
+						document.fruit_form.submit();
+					}else if($('#select_page').val() == 'testfruit'){
+						document.test_fruit_form.method = 'post';
+						document.test_fruit_form.action = 'change_to_teams';
+						document.test_fruit_form.submit();
 					}
 					break;
-				case 73: // Ident
+					case 73: // Ident
+						if($('#select_page').val() == 'teams'){
+							document.teams_form.method = 'post';
+							document.teams_form.action = 'change_to_ident';
+							document.teams_form.submit();
+						}else if($('#select_page').val() == 'ident'){
+							document.ident_form.method = 'post';
+							document.ident_form.action = 'change_to_ident';
+							document.ident_form.submit();
+						}else if($('#select_page').val() == 'fruit'){
+							document.fruit_form.method = 'post';
+							document.fruit_form.action = 'change_to_ident';
+							document.fruit_form.submit();
+						}else if($('#select_page').val() == 'testfruit'){
+							document.test_fruit_form.method = 'post';
+							document.test_fruit_form.action = 'change_to_ident';
+							document.test_fruit_form.submit();
+						}
+						break;
+						case 70: // Fruit
+							if($('#select_page').val() == 'teams'){
+								document.teams_form.method = 'post';
+								document.teams_form.action = 'change_to_fruit';
+								document.teams_form.submit();
+							}else if($('#select_page').val() == 'ident'){
+								document.ident_form.method = 'post';
+								document.ident_form.action = 'change_to_fruit';
+								document.ident_form.submit();
+							}else if($('#select_page').val() == 'fruit'){
+								document.fruit_form.method = 'post';
+								document.fruit_form.action = 'change_to_fruit';
+								document.fruit_form.submit();
+							}else if($('#select_page').val() == 'testfruit'){
+								document.test_fruit_form.method = 'post';
+								document.test_fruit_form.action = 'change_to_fruit';
+								document.test_fruit_form.submit();
+							}
+							break;
+							
+				case 69: // small "e" only - toggle bowling team equation (Test Fruit board)
+					if(keyChar === 'e' && $('#select_page').val() == 'testfruit' && typeof tfb_toggleEquation === 'function'){
+						tfb_toggleEquation();
+					}
+					break;
+				case 65: // Test Fruit ("A")
+					var matchTypeForTestFruit =
+						(window.LAST_MATCH_DATA && window.LAST_MATCH_DATA.setup &&
+							window.LAST_MATCH_DATA.setup.matchType || '').toUpperCase();
+
+					if(matchTypeForTestFruit !== 'TEST'){
+						alert('You had not selected the Test Match for this match. Please select Test Match type to open the Test Fruit board.');
+						break;
+					}
+
 					if($('#select_page').val() == 'teams'){
 						document.teams_form.method = 'post';
-						document.teams_form.action = 'change_to_ident';
+						document.teams_form.action = 'change_to_testfruit';
 			   			document.teams_form.submit();
 					}else if($('#select_page').val() == 'ident'){
 						document.ident_form.method = 'post';
-						document.ident_form.action = 'change_to_ident';
+						document.ident_form.action = 'change_to_testfruit';
 			   			document.ident_form.submit();
 					}else if($('#select_page').val() == 'fruit'){
 						document.fruit_form.method = 'post';
-						document.fruit_form.action = 'change_to_ident';
+						document.fruit_form.action = 'change_to_testfruit';
 			   			document.fruit_form.submit();
+					}else if($('#select_page').val() == 'testfruit'){
+						document.test_fruit_form.method = 'post';
+						document.test_fruit_form.action = 'change_to_testfruit';
+			   			document.test_fruit_form.submit();
 					}
 					break;
-				case 70: // Fruit
-					if($('#select_page').val() == 'teams'){
-						document.teams_form.method = 'post';
-						document.teams_form.action = 'change_to_fruit';
-			   			document.teams_form.submit();
-					}else if($('#select_page').val() == 'ident'){
-						document.ident_form.method = 'post';
-						document.ident_form.action = 'change_to_fruit';
-			   			document.ident_form.submit();
-					}else if($('#select_page').val() == 'fruit'){
-						document.fruit_form.method = 'post';
-						document.fruit_form.action = 'change_to_fruit';
-			   			document.fruit_form.submit();
-					}
-					break;		
 			}
 			break;
 		}
@@ -108,6 +154,15 @@ var FIRST_INNING_DATA = null;
 	        data : 'whatToProcess=' + whatToProcess + '&valueToProcess=' + valueToProcess,
 	        dataType : 'json',
 	        success : function(data) {
+	        	/*
+	        	 * Stash the latest polled match data globally so pages
+	        	 * other than 'fruit' (teams/ident/testfruit) can still
+	        	 * read setup.matchType - e.g. for the "A" key Test Fruit
+	        	 * match-type check in processUserSelectionData().
+	        	 */
+	        	if(data){
+	        		window.LAST_MATCH_DATA = data;
+	        	}
 	        	switch(whatToProcess) {
 				case 'READ-MATCH-AND-POPULATE':
 					if(data){
@@ -298,6 +353,55 @@ var FIRST_INNING_DATA = null;
 					document.getElementById('fruit_captions_div').style.display = '';
 				}
 	
+				return;
+			}
+	
+	
+			/*
+			 * ---------------------------------------------------------
+			 * TEST FRUIT PAGE
+			 * ---------------------------------------------------------
+			 */
+			if($('#select_page').length && $('#select_page').val() == 'testfruit'){
+
+				if(typeof renderTestFruitBoard === 'function'){
+
+					try{
+						renderTestFruitBoard(dataToProcess);
+
+					}catch(tfbErr){
+
+						console.error('renderTestFruitBoard threw an error:', tfbErr);
+
+						$('#fruit_captions_div').html(
+							'<div style="color:#F7D774;background:#0A1747;padding:24px;' +
+							'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
+							'border:2px solid #F2C230;">' +
+							'Test fruit board failed to render.<br>' +
+							'Open browser DevTools (F12) &rarr; Console tab and send me the red error text.' +
+							'</div>'
+						);
+
+						document.getElementById('fruit_captions_div').style.display = '';
+					}
+
+				}else{
+
+					console.error(
+						'renderTestFruitBoard is undefined - test-fruit-board.js did not load.'
+					);
+
+					$('#fruit_captions_div').html(
+						'<div style="color:#F7D774;background:#0A1747;padding:24px;' +
+						'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
+						'border:2px solid #F2C230;">' +
+						'test-fruit-board.js was not loaded by the browser.' +
+						'</div>'
+					);
+
+					document.getElementById('fruit_captions_div').style.display = '';
+				}
+
 				return;
 			}
 	

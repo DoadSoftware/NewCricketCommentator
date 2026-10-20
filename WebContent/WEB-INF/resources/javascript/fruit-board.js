@@ -391,15 +391,23 @@ function renderFruitBoard(dataToProcess){
 
 	/*TOSS*/
 	function fb_tossWinnerTeamId(){
-		var tossTextAny = fb_statVal(fb_inningByNumber(dataToProcess,1), 'TOSS') || fb_statVal(inn,'TOSS');
-		if(!tossTextAny){ return inn.battingTeamId; }
-		var t = (tossTextAny + '').toUpperCase();
-		var homeName = ((setup.homeTeam && (setup.homeTeam.teamName1 || setup.homeTeam.teamName4)) + '').toUpperCase();
-		var awayName = ((setup.awayTeam && (setup.awayTeam.teamName1 || setup.awayTeam.teamName4)) + '').toUpperCase();
-		if(homeName && t.indexOf(homeName) !== -1){ return setup.homeTeamId; }
-		if(awayName && t.indexOf(awayName) !== -1){ return setup.awayTeamId; }
-		return inn.battingTeamId;
-	}
+				/* Preferred: explicit toss winner team ID from setup */
+			if(setup.tossWinningTeam !== undefined && setup.tossWinningTeam !== null && setup.tossWinningTeam !== ''){
+				var directTossId = parseInt(setup.tossWinningTeam, 10);
+				if(directTossId === parseInt(setup.homeTeamId, 10) || directTossId === parseInt(setup.awayTeamId, 10)){
+					return directTossId;
+				}
+			}
+				/* Fallback: legacy TOSS stat text parsing */
+		 		var tossTextAny = fb_statVal(fb_inningByNumber(dataToProcess,1), 'TOSS') || fb_statVal(inn,'TOSS');
+		 		if(!tossTextAny){ return inn.battingTeamId; }
+		 		var t = (tossTextAny + '').toUpperCase();
+		 		var homeName = ((setup.homeTeam && (setup.homeTeam.teamName1 || setup.homeTeam.teamName4)) + '').toUpperCase();
+		 		var awayName = ((setup.awayTeam && (setup.awayTeam.teamName1 || setup.awayTeam.teamName4)) + '').toUpperCase();
+		 		if(homeName && t.indexOf(homeName) !== -1){ return setup.homeTeamId; }
+		 		if(awayName && t.indexOf(awayName) !== -1){ return setup.awayTeamId; }
+		 		return inn.battingTeamId;
+		 	}	
 	var tossWinnerTeamId = fb_tossWinnerTeamId();
 
 	/* ==========================================================
@@ -870,7 +878,7 @@ function renderFruitBoard(dataToProcess){
 			    var isOut = (bc.status == 'OUT');
 
 			    var isOnStrike = (bc.status == 'NOT OUT' && bc.onStrike == 'YES');
-			    var isNonStrike = (bc.status == 'NOT OUT' && bc.onStrike == 'NO');
+			    var isNonStrike = (bc.status == 'NOT OUT' && bc.onStrike != 'YES');
 			    var isRetiredHurt = (uiStatus == 'RETIRED HURT');
 			    var isConcussed = (uiStatus == 'CONCUSSED');
 				var hasBatted = (bc.status == 'NOT OUT') ||  (bc.status == 'OUT') || isRetiredHurt || isConcussed;
@@ -1037,7 +1045,7 @@ function renderFruitBoard(dataToProcess){
 	/* --- batting table (shared header, 2 rows) --- */
 	html += '<div class="fb-battable"><table>' +
 	    '<tr class="fb-tbl-head">' +  '<td class="fb-player-head">BATTER</td>' + '<td>R/B</td>' +
-	        '<td>4s/6s</td>' + '<td>S/R</td>' +	 '<td>DOTS</td>' + '<td>P\'SHIP</td>' +
+	        '<td>4s/6s</td>' + '<td>S/R</td>' + '<td>P\'SHIP</td>' +
 	    '</tr>' +
 		'<tr class="' + (!bat1.active ? 'fb-row-empty' : (bat1.out ? 'fb-row-out' : '')) +'">' +
 		    '<td class="fb-tbl-name fb-player-cell">' + '<span class="fb-tbl-player-name">' + bat1.name + '</span>' +
@@ -1052,8 +1060,6 @@ function renderFruitBoard(dataToProcess){
 			'<td class="fb-bat-4s6s">' +  bat1.fs + '</td>' +
 		    /* STRIKE RATE */
 			'<td class="fb-tbl-sr">' +  bat1.sr + '</td>'+
-		    /* DOTS */
-		    '<td class="fb-bat-dots">' + bat1.dots + '</td>' +
 		    /* PARTNERSHIP */
 			'<td class="fb-tbl-pship">' +  bat1.pship + '</td>'+
 		'</tr>' +
@@ -1071,8 +1077,6 @@ function renderFruitBoard(dataToProcess){
 			'<td class="fb-bat-4s6s">' + bat2.fs +'</td>' +
 		    /* STRIKE RATE */
 			'<td class="fb-tbl-sr">' +  bat2.sr + '</td>'+
-		    /* DOTS */
-		    '<td class="fb-bat-dots">' + bat2.dots + '</td>' +
 		    /* PARTNERSHIP */
 			'<td class="fb-tbl-pship">' + bat2.pship + '</td>'+
 		'</tr>' +
@@ -1160,7 +1164,7 @@ function renderFruitBoard(dataToProcess){
 
 	/* --- extras box */
 	var extrasHtml = '<div class="fb-speed fb-extras">' +
-		'<div class="fb-extras-top"><span class="fb-extras-top-lab">SPEED: </span><span class="fb-extras-top-val">' + fb_safe(lastBallSpeed,'-') + ' kph</span></div>' +
+		'<div class="fb-extras-top"><span class="fb-extras-top-lab">SPEED: </span><span class="fb-extras-top-val">' + fb_safe(lastBallSpeed,'-') + ' KPH</span></div>' +
 		'<div class="fb-extras-bottom"><span class="fb-extras-total">EXTRAS: <span class="fb-extras-total-val">' + fb_safe(inn.totalExtras,'0') + '</span></span><span class="fb-extras-cells">';
 	extrasCells.forEach(function(c){ extrasHtml += '<span class="fb-ex-cell"><span class="fb-ex-lab">' + c.lab + '</span> <span class="fb-ex-val">' + c.val + '</span></span>'; });
 	extrasHtml += '</span></div></div>';
