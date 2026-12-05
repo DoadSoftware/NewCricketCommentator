@@ -88,6 +88,7 @@
 			          <option value="ident">Ident</option>
 			          <option value="teams">Double Teams</option>
 			          <option value="fruit">Fruit</option>
+			          <option value="isplfruit">ISPL Fruit</option>
 			      </select>
 			    </div>
 			  </div>

@@ -16,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import com.cricket.model.Statistics;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -31,7 +30,6 @@ import com.cricket.containers.Configurations;
 import com.cricket.containers.Functions;
 import com.cricket.model.BattingCard;
 import com.cricket.model.BowlingCard;
-import com.cricket.model.DaySession;
 import com.cricket.model.EventFile;
 import com.cricket.model.Ground;
 import com.cricket.model.Inning;
@@ -41,16 +39,11 @@ import com.cricket.model.MatchStatsData;
 import com.cricket.model.MatchAllData;
 import com.cricket.model.Player;
 import com.cricket.model.Review;
-import com.cricket.model.Season;
 import com.cricket.model.Setup;
 import com.cricket.model.Team;
 import com.cricket.service.CricketService;
 import com.cricket.util.CricketFunctions;
 import com.cricket.util.CricketUtil;
-import com.cricket.model.PlayerCareerBreakdown;
-import com.cricket.model.PlayerStatsBucket;
-import com.cricket.model.PlayerMatchLog;
-import com.Ae_Third_Party_Xml.AE_Last_Ball;
 import com.fasterxml.jackson.core.exc.StreamWriteException;
 import com.fasterxml.jackson.databind.DatabindException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -81,6 +74,8 @@ public class IndexController
 	public static List<Ground> session_ground = new ArrayList<>();
 	public static List<Player> session_players = new ArrayList<>();
 	public static ObjectMapper objectMapper = new ObjectMapper();
+	private static Map<String, Integer> dtBaseRuns = new HashMap<>();
+	private static Map<String, Integer> dtAppliedRuns = new HashMap<>();
 	int bowler = 0;
 
 	/*
@@ -116,7 +111,7 @@ public class IndexController
 			return 0;
 		}
 		String matchType = matchData.getSetup().getMatchType();
-		if (matchType == null || !matchType.equalsIgnoreCase(CricketUtil.TEST)) {
+		if (!isTestFormat(matchType)) {
 			return 0;
 		}
 		String followOn = matchData.getSetup().getFollowOn();
@@ -151,7 +146,7 @@ session_Configurations = new Configurations();
 }
 		return "initialise";
 	}
-	@RequestMapping(value = {"/change_to_teams","change_to_ident","change_to_fruit","/change_to_testfruit"}, method={RequestMethod.GET,RequestMethod.POST})
+	@RequestMapping(value = {"/change_to_teams","change_to_ident","change_to_fruit","/change_to_testfruit","/change_to_isplfruit"}, method={RequestMethod.GET,RequestMethod.POST})
 	public String processUserSelectionData(ModelMap model,HttpServletRequest request)
 					throws IllegalAccessException, InvocationTargetException, JAXBException, StreamWriteException, DatabindException, IOException, URISyntaxException
 	{
@@ -173,6 +168,12 @@ session_Configurations = new Configurations();
 	        model.addAttribute("session_match", session_match);
 	        model.addAttribute("session_client_logo", getClientLogoFile(session_selected_client));
 	        return "testfruit";
+	    }else if (request.getRequestURI().contains("change_to_isplfruit")) {
+	        session_selected_page = "isplfruit";
+	        model.addAttribute("session_selected_page", session_selected_page);
+	        model.addAttribute("session_match", session_match);
+	        model.addAttribute("session_client_logo", getClientLogoFile(session_selected_client));
+	        return "isplfruit";
 	    }else {
 			session_selected_page = "fruit";
 			model.addAttribute("session_selected_page", session_selected_page);
@@ -227,1007 +228,12 @@ session_Configurations = new Configurations();
 		session_ground =  cricketService.getGrounds();
 		session_players = cricketService.getAllPlayer();
 		
-//		// =====================================================
-//		// TEMP1
-//		// =====================================================
-//
-//		// =====================================================
-//		// CRICKET CSV STATS TEST
-//		// DATABASE PLAYER ONLINE ID -> CSV PLAYER ID
-//		// CSV HISTORICAL DATA + CURRENT MATCH DATA
-//		// =====================================================
-//
-//		battingBestScores = new LinkedHashMap<>();
-//
-//		CricketFunctions.readAllCricketStats(
-//		        CricketUtil.KADAMBA_DIRECTORY,
-//		        battingBestScores
-//		);
-//
-//		System.out.println();
-//		System.out.println("==================================================");
-//		System.out.println("[CRICKET STATS] DATABASE -> CSV PLAYER MATCH TEST");
-//		System.out.println("==================================================");
-//
-//		// =====================================================
-//		// CURRENT INNING
-//		// =====================================================
-//
-//		for (Inning inn : session_match.getMatch().getInning()) {
-//
-//		    if (inn.getIsCurrentInning() != null
-//		            && inn.getIsCurrentInning()
-//		                    .equalsIgnoreCase(CricketUtil.YES)
-//		            && inn.getBattingCard() != null) {
-//
-//		        // =================================================
-//		        // CURRENT MATCH PLAYERS
-//		        // =================================================
-//
-//		        for (BattingCard bc : inn.getBattingCard()) {
-//
-//		            if (bc == null) {
-//		                continue;
-//		            }
-//
-//		            if (bc.getStatus() == null
-//		                    || !bc.getStatus()
-//		                            .equalsIgnoreCase(CricketUtil.NOT_OUT)) {
-//		                continue;
-//		            }
-//
-//		            // =================================================
-//		            // FIND DATABASE PLAYER
-//		            // =================================================
-//
-//		            Player databasePlayer = null;
-//
-//		            for (Player p : session_players) {
-//
-//		                if (p != null
-//		                        && p.getPlayerId() == bc.getPlayerId()) {
-//
-//		                    databasePlayer = p;
-//		                    break;
-//		                }
-//		            }
-//
-//		            if (databasePlayer == null) {
-//
-//		                System.out.println(
-//		                        "[CRICKET STATS] Database player not found "
-//		                        + "for Match Player ID: "
-//		                        + bc.getPlayerId());
-//
-//		                continue;
-//		            }
-//
-//		            // =================================================
-//		            // GET ONLINE ID FROM DATABASE
-//		            // =================================================
-//
-//		            Long onlineId = databasePlayer.getOnlineId();
-//
-//		            if (onlineId == null) {
-//
-//		                System.out.println(
-//		                        "[CRICKET STATS] Online ID is NULL for player: "
-//		                        + databasePlayer.getFull_name());
-//
-//		                continue;
-//		            }
-//
-//		            int csvPlayerId = onlineId.intValue();
-//
-//		            // =================================================
-//		            // MATCH DATABASE ONLINE ID WITH CSV PLAYER ID
-//		            // =================================================
-//
-//		            MatchStatsData playerStats =
-//		                    battingBestScores.get(csvPlayerId);
-//
-//		            System.out.println();
-//		            System.out.println(
-//		                    "==================================================");
-//
-//		            System.out.println(
-//		                    "[CRICKET STATS] DATABASE PLAYER");
-//
-//		            System.out.println(
-//		                    "Player Name      : "
-//		                    + databasePlayer.getFull_name());
-//
-//		            System.out.println(
-//		                    "Database ID      : "
-//		                    + databasePlayer.getPlayerId());
-//
-//		            System.out.println(
-//		                    "Database Online ID: "
-//		                    + onlineId);
-//
-//		            System.out.println(
-//		                    "CSV Player ID    : "
-//		                    + csvPlayerId);
-//
-//		            // =================================================
-//		            // CSV PLAYER NOT FOUND
-//		            // =================================================
-//
-//		            if (playerStats == null) {
-//
-//		                System.out.println(
-//		                        "[CRICKET STATS] NO CSV DATA FOUND");
-//
-//		                System.out.println(
-//		                        "CSV Player ID "
-//		                        + csvPlayerId
-//		                        + " does not exist in MatchStatsData");
-//
-//		                System.out.println(
-//		                        "==================================================");
-//
-//		                continue;
-//		            }
-//
-//		            // =================================================
-//		            // CSV PLAYER FOUND
-//		            // =================================================
-//
-//		            System.out.println(
-//		                    "[CRICKET STATS] DATABASE ONLINE ID "
-//		                    + "MATCHED CSV PLAYER ID");
-//
-//		            System.out.println(
-//		                    "CSV Player : "
-//		                    + playerStats.getPlayer());
-//
-//		            System.out.println(
-//		                    "CSV Team   : "
-//		                    + playerStats.getTeam());
-//
-//		            // =================================================
-//		            // CURRENT MATCH DATA
-//		            // =================================================
-//
-//		            int currentRuns = bc.getRuns();
-//		            int currentBalls = bc.getBalls();
-//		            int currentFours = bc.getFours();
-//		            int currentSixes = bc.getSixes();
-//
-//		            boolean currentNotOut =
-//		                    bc.getStatus() != null
-//		                    && bc.getStatus()
-//		                            .equalsIgnoreCase(
-//		                                    CricketUtil.NOT_OUT);
-//
-//		            boolean currentDismissed = !currentNotOut;
-//
-//		            // =================================================
-//		            // BEFORE CURRENT MATCH
-//		            // =================================================
-//
-//		            System.out.println();
-//		            System.out.println(
-//		                    "---------- CSV DATA BEFORE ----------");
-//
-//		            System.out.println(
-//		                    "T20I Runs : "
-//		                    + playerStats
-//		                            .getBattingBestScores()
-//		                            .getT20iRuns());
-//
-//		            System.out.println(
-//		                    "Career Runs : "
-//		                    + playerStats
-//		                            .getBattingBestScores()
-//		                            .getCareerRuns());
-//
-//		            System.out.println(
-//		                    "Best T20I : "
-//		                    + playerStats
-//		                            .getBattingBestScores()
-//		                            .getBestT20I());
-//
-//		            // =================================================
-//		            // CURRENT MATCH
-//		            // =================================================
-//
-//		            System.out.println();
-//		            System.out.println(
-//		                    "---------- CURRENT MATCH ----------");
-//
-//		            System.out.println(
-//		                    "Format : T20I");
-//
-//		            System.out.println(
-//		                    "Runs   : " + currentRuns);
-//
-//		            System.out.println(
-//		                    "Balls  : " + currentBalls);
-//
-//		            System.out.println(
-//		                    "Fours  : " + currentFours);
-//
-//		            System.out.println(
-//		                    "Sixes  : " + currentSixes);
-//
-//		            System.out.println(
-//		                    "Status : " + bc.getStatus());
-//
-//		            // =================================================
-//		            // 01 - BATTING BEST SCORES
-//		            // =================================================
-//
-//		            playerStats
-//		                    .getBattingBestScores()
-//		                    .setT20iRuns(
-//		                            playerStats
-//		                                    .getBattingBestScores()
-//		                                    .getT20iRuns()
-//		                                    + currentRuns
-//		                    );
-//
-//		            playerStats
-//		                    .getBattingBestScores()
-//		                    .setCareerRuns(
-//		                            playerStats
-//		                                    .getBattingBestScores()
-//		                                    .getCareerRuns()
-//		                                    + currentRuns
-//		                    );
-//
-//		            // =================================================
-//		            // UPDATE BEST T20I
-//		            // =================================================
-//
-//		            String oldBestText =
-//		                    playerStats
-//		                            .getBattingBestScores()
-//		                            .getBestT20I();
-//
-//		            int oldBest = 0;
-//
-//		            try {
-//
-//		                if (oldBestText != null
-//		                        && !oldBestText.trim().isEmpty()) {
-//
-//		                    oldBest = Integer.parseInt(
-//		                            oldBestText
-//		                                    .replace("*", "")
-//		                                    .trim()
-//		                    );
-//		                }
-//
-//		            } catch (Exception e) {
-//
-//		                System.out.println(
-//		                        "[CRICKET STATS] Could not parse Best T20I: "
-//		                        + oldBestText);
-//		            }
-//
-//		            if (currentRuns > oldBest) {
-//
-//		                playerStats
-//		                        .getBattingBestScores()
-//		                        .setBestT20I(
-//		                                String.valueOf(currentRuns)
-//		                        );
-//		            }
-//
-//		            // =================================================
-//		            // 02 - BATTING BY POSITION
-//		            // =================================================
-//
-//		            int currentPosition =
-//		                    bc.getBatterPosition();
-//
-//		            if (currentPosition <= 0) {
-//
-//		                currentPosition =
-//		                        inn.getBattingCard().indexOf(bc) + 1;
-//		            }
-//
-//		            MatchStatsData.ByPosition positionData = null;
-//
-//		            for (MatchStatsData.ByPosition data :
-//		                    playerStats.getBattingByPosition()) {
-//
-//		                if (data.getPosition() != null
-//		                        && data.getPosition()
-//		                                .equalsIgnoreCase(
-//		                                        String.valueOf(
-//		                                                currentPosition))) {
-//
-//		                    positionData = data;
-//		                    break;
-//		                }
-//		            }
-//
-//		            if (positionData != null) {
-//
-//		                positionData.setMatches(
-//		                        positionData.getMatches() + 1);
-//
-//		                positionData.setRuns(
-//		                        positionData.getRuns() + currentRuns);
-//
-//		                positionData.setBallsFaced(
-//		                        positionData.getBallsFaced()
-//		                                + currentBalls);
-//
-//		                if (currentDismissed) {
-//
-//		                    positionData.setDismissals(
-//		                            positionData.getDismissals() + 1);
-//		                }
-//
-//		                if (positionData.getBallsFaced() > 0) {
-//
-//		                    positionData.setStrikeRate(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            positionData.getRuns()
-//		                                            / positionData
-//		                                                    .getBallsFaced())
-//		                                            * 10000.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//
-//		                if (positionData.getDismissals() > 0) {
-//
-//		                    positionData.setAverage(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            positionData.getRuns()
-//		                                            / positionData
-//		                                                    .getDismissals())
-//		                                            * 100.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//		            }
-//
-//		            // =================================================
-//		            // 03 - BATTING BY YEAR
-//		            // =================================================
-//
-//		            int currentYear = 2026;
-//
-//		            MatchStatsData.ByYear yearData = null;
-//
-//		            for (MatchStatsData.ByYear data :
-//		                    playerStats.getBattingByYear()) {
-//
-//		                if (data.getYear() == currentYear) {
-//
-//		                    yearData = data;
-//		                    break;
-//		                }
-//		            }
-//
-//		            if (yearData != null) {
-//
-//		                yearData.setMatches(
-//		                        yearData.getMatches() + 1);
-//
-//		                yearData.setRuns(
-//		                        yearData.getRuns() + currentRuns);
-//
-//		                yearData.setBallsFaced(
-//		                        yearData.getBallsFaced()
-//		                                + currentBalls);
-//
-//		                if (currentDismissed) {
-//
-//		                    yearData.setDismissals(
-//		                            yearData.getDismissals() + 1);
-//		                }
-//
-//		                if (yearData.getBallsFaced() > 0) {
-//
-//		                    yearData.setStrikeRate(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            yearData.getRuns()
-//		                                            / yearData
-//		                                                    .getBallsFaced())
-//		                                            * 10000.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//
-//		                if (yearData.getDismissals() > 0) {
-//
-//		                    yearData.setAverage(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            yearData.getRuns()
-//		                                            / yearData
-//		                                                    .getDismissals())
-//		                                            * 100.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//		            }
-//
-//		            // =================================================
-//		            // 04 - BATTING VS OPPONENT
-//		            // =================================================
-//
-//		            String currentOpponent = "Afghanistan";
-//
-//		            MatchStatsData.VsOpponent opponentData = null;
-//
-//		            for (MatchStatsData.VsOpponent data :
-//		                    playerStats.getBattingVsOpponent()) {
-//
-//		                if (data.getOpponent() != null
-//		                        && data.getOpponent()
-//		                                .equalsIgnoreCase(
-//		                                        currentOpponent)) {
-//
-//		                    opponentData = data;
-//		                    break;
-//		                }
-//		            }
-//
-//		            if (opponentData != null) {
-//
-//		                opponentData.setMatches(
-//		                        opponentData.getMatches() + 1);
-//
-//		                opponentData.setRuns(
-//		                        opponentData.getRuns() + currentRuns);
-//
-//		                opponentData.setBallsFaced(
-//		                        opponentData.getBallsFaced()
-//		                                + currentBalls);
-//
-//		                if (currentNotOut) {
-//
-//		                    opponentData.setNotOuts(
-//		                            opponentData.getNotOuts() + 1);
-//
-//		                } else {
-//
-//		                    opponentData.setDismissals(
-//		                            opponentData.getDismissals() + 1);
-//		                }
-//
-//		                if (opponentData.getBallsFaced() > 0) {
-//
-//		                    opponentData.setStrikeRate(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            opponentData.getRuns()
-//		                                            / opponentData
-//		                                                    .getBallsFaced())
-//		                                            * 10000.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//
-//		                if (opponentData.getDismissals() > 0) {
-//
-//		                    opponentData.setAverage(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            opponentData.getRuns()
-//		                                            / opponentData
-//		                                                    .getDismissals())
-//		                                            * 100.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//		            }
-//
-//		            // =================================================
-//		            // 05 - SCORE DISTRIBUTION
-//		            // =================================================
-//
-//		            String currentScoreBand;
-//
-//		            if (currentRuns == 0) {
-//
-//		                currentScoreBand = "Duck (0)";
-//
-//		            } else if (currentRuns <= 10) {
-//
-//		                currentScoreBand = "1-10";
-//
-//		            } else if (currentRuns <= 20) {
-//
-//		                currentScoreBand = "11-20";
-//
-//		            } else if (currentRuns <= 30) {
-//
-//		                currentScoreBand = "21-30";
-//
-//		            } else if (currentRuns <= 50) {
-//
-//		                currentScoreBand = "31-50";
-//
-//		            } else if (currentRuns <= 75) {
-//
-//		                currentScoreBand = "51-75";
-//
-//		            } else if (currentRuns <= 99) {
-//
-//		                currentScoreBand = "76-99";
-//
-//		            } else {
-//
-//		                currentScoreBand = "100+";
-//		            }
-//
-//		            MatchStatsData.ScoreDistribution scoreData = null;
-//
-//		            for (MatchStatsData.ScoreDistribution data :
-//		                    playerStats
-//		                            .getBattingScoreDistribution()) {
-//
-//		                if (data.getScoreBand() != null
-//		                        && data.getScoreBand()
-//		                                .equalsIgnoreCase(
-//		                                        currentScoreBand)) {
-//
-//		                    scoreData = data;
-//		                    break;
-//		                }
-//		            }
-//
-//		            if (scoreData != null) {
-//
-//		                scoreData.setOccurrences(
-//		                        scoreData.getOccurrences() + 1);
-//
-//		                scoreData.setRuns(
-//		                        scoreData.getRuns() + currentRuns);
-//
-//		                scoreData.setBallsFaced(
-//		                        scoreData.getBallsFaced()
-//		                                + currentBalls);
-//
-//		                if (currentNotOut) {
-//
-//		                    scoreData.setNotOuts(
-//		                            scoreData.getNotOuts() + 1);
-//		                }
-//		            }
-//
-//		            // =================================================
-//		            // 06 - BATTING BY COUNTRY
-//		            // =================================================
-//
-//		            String currentCountry = "India";
-//
-//		            MatchStatsData.ByCountry countryData = null;
-//
-//		            for (MatchStatsData.ByCountry data :
-//		                    playerStats.getBattingByCountry()) {
-//
-//		                if (data.getCountry() != null
-//		                        && data.getCountry()
-//		                                .equalsIgnoreCase(
-//		                                        currentCountry)) {
-//
-//		                    countryData = data;
-//		                    break;
-//		                }
-//		            }
-//
-//		            if (countryData != null) {
-//
-//		                countryData.setMatches(
-//		                        countryData.getMatches() + 1);
-//
-//		                countryData.setRuns(
-//		                        countryData.getRuns() + currentRuns);
-//
-//		                countryData.setBallsFaced(
-//		                        countryData.getBallsFaced()
-//		                                + currentBalls);
-//
-//		                if (currentNotOut) {
-//
-//		                    countryData.setNotOuts(
-//		                            countryData.getNotOuts() + 1);
-//
-//		                } else {
-//
-//		                    countryData.setDismissals(
-//		                            countryData.getDismissals() + 1);
-//		                }
-//
-//		                if (countryData.getBallsFaced() > 0) {
-//
-//		                    countryData.setStrikeRate(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            countryData.getRuns()
-//		                                            / countryData
-//		                                                    .getBallsFaced())
-//		                                            * 10000.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//
-//		                if (countryData.getDismissals() > 0) {
-//
-//		                    countryData.setAverage(
-//		                            Math.round(
-//		                                    ((double)
-//		                                            countryData.getRuns()
-//		                                            / countryData
-//		                                                    .getDismissals())
-//		                                            * 100.0
-//		                            ) / 100.0
-//		                    );
-//		                }
-//		            }
-//
-//		            // =================================================
-//		            // FINAL RESULT
-//		            // =================================================
-//
-//		            System.out.println();
-//		            System.out.println(
-//		                    "==================================================");
-//
-//		            System.out.println(
-//		                    "[CSV + CURRENT MATCH] AFTER ADDING CURRENT T20I");
-//
-//		            System.out.println(
-//		                    "==================================================");
-//
-//		            System.out.println(
-//		                    "Player          : "
-//		                    + playerStats.getPlayer());
-//
-//		            System.out.println(
-//		                    "CSV Player ID   : "
-//		                    + playerStats.getPlayerId());
-//
-//		            System.out.println(
-//		                    "Database Online : "
-//		                    + onlineId);
-//
-//		            System.out.println();
-//
-//		            System.out.println(
-//		                    "----- BATTING BEST SCORES -----");
-//
-//		            System.out.println(
-//		                    "T20I Runs       : "
-//		                    + playerStats
-//		                            .getBattingBestScores()
-//		                            .getT20iRuns());
-//
-//		            System.out.println(
-//		                    "Career Runs     : "
-//		                    + playerStats
-//		                            .getBattingBestScores()
-//		                            .getCareerRuns());
-//
-//		            System.out.println(
-//		                    "Best T20I       : "
-//		                    + playerStats
-//		                            .getBattingBestScores()
-//		                            .getBestT20I());
-//
-//		            if (positionData != null) {
-//
-//		                System.out.println();
-//		                System.out.println(
-//		                        "----- BY POSITION "
-//		                        + currentPosition
-//		                        + " -----");
-//
-//		                System.out.println(
-//		                        "Matches         : "
-//		                        + positionData.getMatches());
-//
-//		                System.out.println(
-//		                        "Runs            : "
-//		                        + positionData.getRuns());
-//
-//		                System.out.println(
-//		                        "Balls           : "
-//		                        + positionData.getBallsFaced());
-//
-//		                System.out.println(
-//		                        "Dismissals      : "
-//		                        + positionData.getDismissals());
-//
-//		                System.out.println(
-//		                        "Strike Rate     : "
-//		                        + positionData.getStrikeRate());
-//
-//		                System.out.println(
-//		                        "Average         : "
-//		                        + positionData.getAverage());
-//		            }
-//
-//		            if (yearData != null) {
-//
-//		                System.out.println();
-//		                System.out.println(
-//		                        "----- BY YEAR "
-//		                        + currentYear
-//		                        + " -----");
-//
-//		                System.out.println(
-//		                        "Matches         : "
-//		                        + yearData.getMatches());
-//
-//		                System.out.println(
-//		                        "Runs            : "
-//		                        + yearData.getRuns());
-//
-//		                System.out.println(
-//		                        "Balls           : "
-//		                        + yearData.getBallsFaced());
-//
-//		                System.out.println(
-//		                        "Dismissals      : "
-//		                        + yearData.getDismissals());
-//		            }
-//
-//		            if (opponentData != null) {
-//
-//		                System.out.println();
-//		                System.out.println(
-//		                        "----- VS "
-//		                        + currentOpponent
-//		                        + " -----");
-//
-//		                System.out.println(
-//		                        "Matches         : "
-//		                        + opponentData.getMatches());
-//
-//		                System.out.println(
-//		                        "Runs            : "
-//		                        + opponentData.getRuns());
-//
-//		                System.out.println(
-//		                        "Balls           : "
-//		                        + opponentData.getBallsFaced());
-//
-//		                System.out.println(
-//		                        "Not Outs        : "
-//		                        + opponentData.getNotOuts());
-//
-//		                System.out.println(
-//		                        "Dismissals      : "
-//		                        + opponentData.getDismissals());
-//		            }
-//
-//		            if (scoreData != null) {
-//
-//		                System.out.println();
-//		                System.out.println(
-//		                        "----- SCORE DISTRIBUTION -----");
-//
-//		                System.out.println(
-//		                        "Score Band      : "
-//		                        + scoreData.getScoreBand());
-//
-//		                System.out.println(
-//		                        "Occurrences     : "
-//		                        + scoreData.getOccurrences());
-//
-//		                System.out.println(
-//		                        "Runs            : "
-//		                        + scoreData.getRuns());
-//
-//		                System.out.println(
-//		                        "Balls           : "
-//		                        + scoreData.getBallsFaced());
-//
-//		                System.out.println(
-//		                        "Not Outs        : "
-//		                        + scoreData.getNotOuts());
-//		            }
-//
-//		            if (countryData != null) {
-//
-//		                System.out.println();
-//		                System.out.println(
-//		                        "----- BY COUNTRY "
-//		                        + currentCountry
-//		                        + " -----");
-//
-//		                System.out.println(
-//		                        "Matches         : "
-//		                        + countryData.getMatches());
-//
-//		                System.out.println(
-//		                        "Runs            : "
-//		                        + countryData.getRuns());
-//
-//		                System.out.println(
-//		                        "Balls           : "
-//		                        + countryData.getBallsFaced());
-//
-//		                System.out.println(
-//		                        "Not Outs        : "
-//		                        + countryData.getNotOuts());
-//
-//		                System.out.println(
-//		                        "Dismissals      : "
-//		                        + countryData.getDismissals());
-//		            }
-//
-//		            System.out.println();
-//		            System.out.println(
-//		                    "==================================================");
-//
-//		            System.out.println(
-//		                    "[CRICKET STATS] CURRENT MATCH ADDED "
-//		                    + "TO CSV DATA IN MEMORY");
-//
-//		            System.out.println(
-//		                    "==================================================");
-//		        }
-//		    }
-//		}
-//
-//
-//		// =====================================================
-//		// TEMP1 END
-//		// =====================================================
-		
 		session_match.getMatch().setMatchFileName(selectedMatch);
 		session_match = CricketFunctions.populateMatchVariables(CricketFunctions.readOrSaveMatchFile(CricketUtil.READ,
 				CricketUtil.SETUP + "," + CricketUtil.MATCH + "," + CricketUtil.EVENT, session_match, false), session_players, 
 				session_team, session_ground);
 		session_match.getSetup().setMatchFileTimeStamp(new SimpleDateFormat("dd-MM-yyyy HH:mm:ss").format(new Date()));
 		MatchStats = CricketFunctions.getAllEvents(session_match,"", session_match.getEventFile().getEvents());
-
-//		// =====================================================
-//		// TEMP
-//		// =====================================================
-//
-//		List<MatchAllData> allMatches;
-//		try {
-//		    allMatches = CricketFunctions.loadArchivedMatches(CricketUtil.CRICKET_DIRECTORY, session_players, session_team, session_ground);
-//		} catch (Exception e) {
-//		    System.out.println("ERROR loading archived matches for position stats: " + e.getMessage());
-//		    allMatches = new ArrayList<MatchAllData>();
-//		}
-//		allMatches.removeIf(mtch ->
-//        mtch == null
-//        || mtch.getMatch() == null
-//        || mtch.getMatch().getMatchFileName() == null
-//        || selectedMatch.equalsIgnoreCase(
-//                mtch.getMatch().getMatchFileName()
-//        )
-//);
-//
-//System.out.println(
-//        "[STATS TEST] Previous matches = "
-//        + allMatches.size()
-//);
-//
-//System.out.println(
-//        "[STATS TEST] Current match = "
-//        + selectedMatch
-//);
-//		// Current team list
-//		List<Team> allTeams = session_team;
-//		// Season list is optional in getPlayerCareerBreakdown()
-//		List<Season> allSeasons = null;
-//		for (Inning inn : session_match.getMatch().getInning()) {
-//		    if (inn.getIsCurrentInning() != null && inn.getIsCurrentInning().equalsIgnoreCase(CricketUtil.YES) && inn.getBattingCard() != null) {
-//		        for (BattingCard bc : inn.getBattingCard()) {
-//		            if (bc.getStatus() != null && bc.getStatus().equalsIgnoreCase(CricketUtil.NOT_OUT)) {
-//		                // =====================================================
-//		                // CURRENT BATTING POSITION
-//		                // =====================================================
-//
-//		                int currentPosition = bc.getBatterPosition();
-//		                if (currentPosition <= 0) {
-//		                    currentPosition = inn.getBattingCard().indexOf(bc) + 1;
-//		                }
-//		                if (currentPosition < 1 || currentPosition > 11) {
-//		                    System.out.println("WARNING: Invalid batting position " + currentPosition + " for player " + bc.getPlayerId());
-//		                    continue;
-//		                }
-//
-//
-//		                // =====================================================
-//		                // OVERALL STATISTICS
-//		                // DATABASE + CURRENT MATCH
-//		                // =====================================================
-//
-//		                Statistics overallDb = CricketFunctions.getStatsByType(bc.getPlayerId(), session_match.getSetup().getMatchType(),cricketService.getAllStatsType(), cricketService.getAllStats());
-//
-//		                Statistics overallLive;
-//		                if (overallDb != null) {
-//		                    overallLive = CricketFunctions.addCurrentMatchToStatistics(overallDb, bc);
-//
-//		                } else {
-//		                    overallLive = new Statistics();
-//		                    overallLive.setPlayerID(bc.getPlayerId()
-//		                    );
-//		                    overallLive = CricketFunctions.addCurrentMatchToStatistics(overallLive, bc);
-//		                }
-//
-//
-//		                // =====================================================
-//		                // POSITION STATISTICS
-//		                // CURRENT MATCH ONLY
-//		                //
-//		                // We are NOT using HeadToHead here.
-//		                // Statistics has no batting-position column.
-//		                //
-//		                // Therefore the current match is assigned ONLY
-//		                // to the position the player is occupying now.
-//		                // =====================================================
-//
-//		                PlayerStatsBucket positionStats = CricketFunctions.getPlayerStatsForPosition(bc.getPlayerId(), currentPosition, allMatches, allTeams, allSeasons);
-//		                //positionStats = CricketFunctions.addCurrentMatchToPositionStats(positionStats,bc);
-//		                System.out.println();
-//		                System.out.println("========== POSITION TEST ==========");
-//		                System.out.println("Player ID       : " + bc.getPlayerId());
-//		                System.out.println("Position        : " + currentPosition);
-//
-//		                System.out.println("BEFORE CURRENT MATCH:");
-//		                System.out.println("Matches         : " + positionStats.getMatches());
-//		                System.out.println("Innings         : " + positionStats.getInnings());
-//		                System.out.println("Runs            : " + positionStats.getRuns());
-//		                System.out.println("Balls           : " + positionStats.getBalls());
-//		                System.out.println("Fours           : " + positionStats.getFours());
-//		                System.out.println("Sixes           : " + positionStats.getSixes());
-//		                System.out.println("Not Outs        : " + positionStats.getNotOuts());
-//
-//
-//		                // ADD CURRENT MATCH
-//		                positionStats =
-//		                        CricketFunctions.addCurrentMatchToPositionStats(
-//		                                positionStats,
-//		                                bc);
-//
-//
-//		                // AFTER CURRENT MATCH
-//		                System.out.println();
-//		                System.out.println("AFTER CURRENT MATCH:");
-//		                System.out.println("Matches         : " + positionStats.getMatches());
-//		                System.out.println("Innings         : " + positionStats.getInnings());
-//		                System.out.println("Runs            : " + positionStats.getRuns());
-//		                System.out.println("Balls           : " + positionStats.getBalls());
-//		                System.out.println("Fours           : " + positionStats.getFours());
-//		                System.out.println("Sixes           : " + positionStats.getSixes());
-//		                System.out.println("Not Outs        : " + positionStats.getNotOuts());
-//
-//		                System.out.println("=================================");
-//
-//
-//		                // =====================================================
-//		                // DISPLAY / DEBUG
-//		                // =====================================================
-//
-//		                String playerName = bc.getPlayer() != null ? bc.getPlayer().getFull_name() : "ID=" + bc.getPlayerId();
-//		                System.out.println("\n========== AT CREASE: " + playerName + " - currently batting at position " + currentPosition + " ==========");
-//
-//
-//		                // =====================================================
-//		                // OVERALL OUTPUT
-//		                // =====================================================
-//
-//		                System.out.println("OVERALL : " + "matches=" + overallLive.getMatches() + " innings=" + overallLive.getInnings() + " runs=" + overallLive.getRuns()
-//		                + " balls=" + overallLive.getBallsFaced() + " 100s=" + overallLive.getHundreds() + " 50s=" + overallLive.getFifties() + " 4s=" + overallLive.getFours()
-//		                        + " 6s=" + overallLive.getSixes());
-//		            }
-//		        }
-//		    }
-//		}
-//		
-//		// =====================================================
-//		// TEMP
-//		// =====================================================
 			
 		model.addAttribute("session_selected_page", session_selected_page);
 		model.addAttribute("session_match", session_match);
@@ -1245,6 +251,8 @@ session_Configurations = new Configurations();
 			return "ident";
 		case "testfruit":
 		    return "testfruit";
+		case "isplfruit": 	
+			return "isplfruit";
 		}
 		return null;
 	}
@@ -1377,8 +385,6 @@ session_Configurations = new Configurations();
 				inn.setStats(phaseStats);
 				
 				// phase wise score
-				
-				// phase wise score
 				if (inn.getInningNumber() == 1) {
 				    phaseStats.put("PHASE1",MatchStats.getHomeFirstPowerPlay().getTotalRuns()
 				        + "-" + MatchStats.getHomeFirstPowerPlay().getTotalWickets());
@@ -1402,10 +408,8 @@ session_Configurations = new Configurations();
 					if(stats == null){
 						stats = new HashMap<String,String>();
 					}
-					// =====================================================
+					
 					// LAST-BALL SPEED
-					// Show speed only for 6 seconds after SPEED.txt changes
-					// =====================================================
 					if ("without_speed".equalsIgnoreCase(session_selected_speed)) {
 					    stats.put("SPEED", "-");
 					} else {
@@ -1414,30 +418,21 @@ session_Configurations = new Configurations();
 					        if (speedFile.exists()) {
 					            long currentSpeedFileTimeStamp = speedFile.lastModified();
 
-					            // =================================================
-					            // SPEED FILE MODIFIED
-					            // =================================================
 					            if (currentSpeedFileTimeStamp != lastSpeedFileTimeStamp) {
 					                lastSpeedFileTimeStamp = currentSpeedFileTimeStamp;
 					                String newSpeed = "";
 					                try (BufferedReader br = new BufferedReader(new FileReader(speedFile))) {
 					                    newSpeed = br.readLine();
 					                }
-					                // =================================================
-					                // NEW SPEED FOUND
-					                // =================================================
 					                if (newSpeed != null  && !newSpeed.trim().isEmpty()) {
 					                    currentSpeed = newSpeed.trim();
 					                    // Show this speed for 6 seconds
-					                    speedDisplayUntil = System.currentTimeMillis() + 6000;
+					                    speedDisplayUntil = System.currentTimeMillis() + 20000;
 					                } else {
 					                    currentSpeed = "-";
 					                    speedDisplayUntil = 0;
 					                }
 					            }
-					            // =================================================
-					            // CHECK 6 SECOND WINDOW
-					            // =================================================
 					            if (System.currentTimeMillis() < speedDisplayUntil) {
 					                stats.put("SPEED", currentSpeed);
 					            } else {
@@ -1557,11 +552,56 @@ session_Configurations = new Configurations();
 
 			stats.put("TEAM_FOURS", String.valueOf(inn.getTotalFours()));
 			stats.put("TEAM_SIXES", String.valueOf(inn.getTotalSixes()));
+			stats.put("TEAM_NINES", String.valueOf(inn.getTotalNines()));
 			stats.put("TEAM_DOTS", String.valueOf(Functions.countDotBalls(inn.getInningNumber(), session_match.getEventFile().getEvents())));
 			
-			// =====================================================
+			/* ISPL: DOUBLE TROUBLE (challenge over) + ISPL BALL (tape ball) */
+			if (session_match.getSetup().getSpecialMatchRules() != null
+			        && session_match.getSetup().getSpecialMatchRules().equalsIgnoreCase(CricketUtil.ISPL)
+			        && session_match.getEventFile() != null && session_match.getEventFile().getEvents() != null) {
+			    try {
+			        List<String> dtRows = new ArrayList<String>(CricketFunctions.getChallengeRunsDetails(
+			                inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match));
+			        stats.put("DOUBLE_TROUBLE", String.join("|", dtRows));
+			        stats.put("ISPL_BALL", String.join("|", CricketFunctions.getTapeBalldetails(
+			                inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match)));
+
+			        int bonusTotal = 0;
+			        for (String row : dtRows) {
+			            if (row == null || row.trim().isEmpty()) continue;
+			            String[] r = row.split(",");
+			            if (r.length < 9) continue;
+			            int ovRuns   = Integer.parseInt(r[2].trim());
+			            int crTarget = Integer.parseInt(r[6].trim());
+			            int ovBalls  = Integer.parseInt(r[8].trim());
+			            if (crTarget <= 0) continue;
+
+			            if (ovRuns >= crTarget) {
+			                bonusTotal += ovRuns;          // achieved, even mid-over: double the over runs
+			            } else if (ovBalls >= 6) {
+			                bonusTotal -= (ovRuns / 2);    // PENALTY: over finished, target missed
+			            }
+			            // else: over still running, target not reached yet -> 0
+			        }
+
+			        // base score + bonus, recalculated on every poll (never compounds)
+			        String dtKey = session_match.getMatch().getMatchFileName() + "_" + inn.getInningNumber();
+			        int currentTotal = inn.getTotalRuns();
+			        Integer applied = dtAppliedRuns.get(dtKey);
+			        if (match_file_change || applied == null || currentTotal != applied) {
+			            dtBaseRuns.put(dtKey, currentTotal);
+			        }
+			        int newTotal = dtBaseRuns.get(dtKey) + bonusTotal;
+			        inn.setTotalRuns(newTotal);
+			        dtAppliedRuns.put(dtKey, newTotal);
+			        stats.put("DT_BONUS_TOTAL", String.valueOf(bonusTotal));
+			    } catch (Exception ex) {
+			        stats.put("DOUBLE_TROUBLE", "");
+			        stats.put("ISPL_BALL", "");
+			    }
+			}
+			
 			// REVIEWS
-			// =====================================================
 			if ("without_review".equalsIgnoreCase(session_selected_review)) {
 			    // Reviews disabled from Initialise screen
 			    stats.put("REVIEWS", "-");
@@ -1590,14 +630,14 @@ session_Configurations = new Configurations();
 				            session_match, CricketUtil.FULL, "", "", false).getTargetOrResult().toUpperCase();
 
 				    if(equation.contains("MATCH TIED")
-				            && (session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.TEST)
+				            && (isTestFormat(session_match.getSetup().getMatchType())
 				                || session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.FC))) {
 				        equation = equation.replace("MATCH TIED", "MATCH DRAW");
 				    }
 
 				    stats.put("EQUATION", equation);
 				    if((inn.getInningNumber() == 3 || inn.getInningNumber() == 4)
-				            && (session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.TEST)
+				            && (isTestFormat(session_match.getSetup().getMatchType())
 				                || session_match.getSetup().getMatchType().equalsIgnoreCase(CricketUtil.FC))) {
 				        try {
 				            String bowlingEquation = CricketFunctions.GenerateBowlingTeamEquation(session_match,
@@ -1613,7 +653,7 @@ session_Configurations = new Configurations();
 				}
 
 				switch(session_match.getSetup().getMatchType()) {
-				case CricketUtil.DT20: case CricketUtil.IT20: case CricketUtil.ODI: case CricketUtil.OD:
+				case CricketUtil.DT20: case CricketUtil.IT20: case CricketUtil.ODI: case CricketUtil.OD: case CricketUtil.D10:
 					stats.put("TEAM_ATSTAGE",inn.getTotalRuns() + "-" + inn.getTotalWickets());
 					if(inn.getIsCurrentInning().equalsIgnoreCase(CricketUtil.YES)){
 						String opponentAtStage = CricketFunctions.compareInningData(session_match,"-",1,session_match.getEventFile().getEvents());
@@ -1652,6 +692,7 @@ session_Configurations = new Configurations();
 			if(oppInningForStage != null){
 				stats.put("OPP_FOURS",String.valueOf(oppInningForStage.getTotalFours()));
 				stats.put("OPP_SIXES",String.valueOf(oppInningForStage.getTotalSixes()));
+				stats.put("OPP_NINES",String.valueOf(oppInningForStage.getTotalNines()));
 				stats.put("OPP_DOTS",String.valueOf(oppInningForStage.getDots()));
 				if ("without_review".equalsIgnoreCase(session_selected_review)) {
 				    stats.put("OPP_REVIEWS", "-");
@@ -1669,5 +710,11 @@ session_Configurations = new Configurations();
 		default:
 			return objectMapper.writeValueAsString(session_match);
 		}
+	}
+	
+	private static boolean isTestFormat(String matchType) {
+	    return matchType != null
+	            && (matchType.equalsIgnoreCase(CricketUtil.TEST)
+	             || matchType.equalsIgnoreCase(CricketUtil.T20_TEST));
 	}
 }

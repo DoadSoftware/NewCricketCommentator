@@ -1,44 +1,33 @@
 var FIRST_INNING_DATA = null;
-	var SECOND_INNING_STARTED = false;
-	function getCurrentInning(data) {
+var SECOND_INNING_STARTED = false;
 
-	    if(
-	        !data ||
-	        !data.match ||
-	        !Array.isArray(data.match.inning)
-	    ){
-	        return null;
-	    }
-
-	    var currentInning = null;
-
-	    data.match.inning.forEach(function(inn){
-
-	        if(
-	            String(inn.isCurrentInning || '').toUpperCase() === 'YES'
-	        ){
-	            currentInning = inn;
-	        }
-
-	    });
-
-	    return currentInning;
+function getCurrentInning(data) {
+    if(!data || !data.match || !Array.isArray(data.match.inning)){
+        return null;
+    } 
+    var currentInning = null; 
+    data.match.inning.forEach(function(inn){
+        if(String(inn.isCurrentInning || '').toUpperCase() === 'YES'){
+            currentInning = inn;
+        }
+    });
+    return currentInning;
+}
+	
+function processWaitingButtonSpinner(whatToProcess) 
+{
+	switch (whatToProcess) {
+	case 'START_WAIT_TIMER': 
+		$('.spinner-border').show();
+		$(':button').prop('disabled', true);
+		break;
+	case 'END_WAIT_TIMER': 
+		$('.spinner-border').hide();
+		$(':button').prop('disabled', false);
+		break;
 	}
 	
-	function processWaitingButtonSpinner(whatToProcess) 
-	{
-		switch (whatToProcess) {
-		case 'START_WAIT_TIMER': 
-			$('.spinner-border').show();
-			$(':button').prop('disabled', true);
-			break;
-		case 'END_WAIT_TIMER': 
-			$('.spinner-border').hide();
-			$(':button').prop('disabled', false);
-			break;
-		}
-		
-	}
+}
 	function processUserSelectionData(whatToProcess,dataToProcess,keyChar){
 		switch (whatToProcess) {
 		case 'LOGGER_FORM_KEYPRESS':
@@ -60,7 +49,11 @@ var FIRST_INNING_DATA = null;
 						document.test_fruit_form.method = 'post';
 						document.test_fruit_form.action = 'change_to_teams';
 						document.test_fruit_form.submit();
-					}
+					}else if($('#select_page').val() == 'isplfruit'){          // <-- NEW
+					    document.ispl_fruit_form.method = 'post';
+					    document.ispl_fruit_form.action = 'change_to_teams';
+					    document.ispl_fruit_form.submit();
+					} 
 					break;
 					case 73: // Ident
 						if($('#select_page').val() == 'teams'){
@@ -79,7 +72,11 @@ var FIRST_INNING_DATA = null;
 							document.test_fruit_form.method = 'post';
 							document.test_fruit_form.action = 'change_to_ident';
 							document.test_fruit_form.submit();
-						}
+						}else if($('#select_page').val() == 'isplfruit'){          // <-- NEW
+						    document.ispl_fruit_form.method = 'post';
+						    document.ispl_fruit_form.action = 'change_to_ident';
+						    document.ispl_fruit_form.submit();
+						} 
 						break;
 						case 70: // Fruit
 							if($('#select_page').val() == 'teams'){
@@ -98,7 +95,11 @@ var FIRST_INNING_DATA = null;
 								document.test_fruit_form.method = 'post';
 								document.test_fruit_form.action = 'change_to_fruit';
 								document.test_fruit_form.submit();
-							}
+							}else if($('#select_page').val() == 'isplfruit'){          // <-- NEW
+							    document.ispl_fruit_form.method = 'post';
+							    document.ispl_fruit_form.action = 'change_to_fruit';
+							    document.ispl_fruit_form.submit();
+							} 
 							break;
 							
 				case 69: // small "e" only - toggle bowling team equation (Test Fruit board)
@@ -106,12 +107,22 @@ var FIRST_INNING_DATA = null;
 						tfb_toggleEquation();
 					}
 					break;
+				case 80: // "P" - toggle powerplay badge (Test Fruit board, T20_TEST only)
+					if($('#select_page').val() == 'testfruit' && typeof tfb_togglePowerplay === 'function'){
+					    var matchTypeForPP =
+					        (window.LAST_MATCH_DATA && window.LAST_MATCH_DATA.setup &&
+					            window.LAST_MATCH_DATA.setup.matchType || '').toUpperCase();
+					    if(matchTypeForPP === 'T20_TEST'){
+					        tfb_togglePowerplay();
+					    }
+					}
+					break;
 				case 65: // Test Fruit ("A")
 					var matchTypeForTestFruit =
 						(window.LAST_MATCH_DATA && window.LAST_MATCH_DATA.setup &&
 							window.LAST_MATCH_DATA.setup.matchType || '').toUpperCase();
 
-					if(matchTypeForTestFruit !== 'TEST'){
+					if(matchTypeForTestFruit !== 'TEST' && matchTypeForTestFruit !== 'T20_TEST'){
 						alert('You had not selected the Test Match for this match. Please select Test Match type to open the Test Fruit board.');
 						break;
 					}
@@ -132,6 +143,24 @@ var FIRST_INNING_DATA = null;
 						document.test_fruit_form.method = 'post';
 						document.test_fruit_form.action = 'change_to_testfruit';
 			   			document.test_fruit_form.submit();
+					}else if($('#select_page').val() == 'isplfruit'){          // <-- NEW
+					    document.ispl_fruit_form.method = 'post';
+					    document.ispl_fruit_form.action = 'change_to_testfruit';
+					    document.ispl_fruit_form.submit();
+					} 
+					break;
+					
+					case 83: // S - ISPL
+					var tournamentForIspl = (window.LAST_MATCH_DATA && window.LAST_MATCH_DATA.setup &&  window.LAST_MATCH_DATA.setup.tournament || '').toUpperCase();
+					if(tournamentForIspl.indexOf('ISPL') === -1){
+					    alert('This is not an ISPL match. Please select an ISPL tournament to open the ISPL Fruit board.');
+					    break;
+					}
+					var formForIspl = {teams:'teams_form', ident:'ident_form', fruit:'fruit_form', testfruit:'test_fruit_form', isplfruit:'ispl_fruit_form'}[$('#select_page').val()];
+					if(formForIspl && document[formForIspl]){
+					    document[formForIspl].method = 'post';
+					    document[formForIspl].action = 'change_to_isplfruit';
+					    document[formForIspl].submit();
 					}
 					break;
 			}
@@ -141,58 +170,31 @@ var FIRST_INNING_DATA = null;
 	function processCricketProcedures(whatToProcess)
 	{
 		var valueToProcess;
-		
 		switch(whatToProcess) {
 		case 'READ-MATCH-AND-POPULATE':
 			valueToProcess = $('#matchFileTimeStamp').val();
 			break;
 		}
-	
 		$.ajax({
 	        type : 'Get',
 	        url : 'processCricketProcedures.html',
 	        data : 'whatToProcess=' + whatToProcess + '&valueToProcess=' + valueToProcess,
 	        dataType : 'json',
 	        success : function(data) {
-	        	/*
-	        	 * Stash the latest polled match data globally so pages
-	        	 * other than 'fruit' (teams/ident/testfruit) can still
-	        	 * read setup.matchType - e.g. for the "A" key Test Fruit
-	        	 * match-type check in processUserSelectionData().
-	        	 */
 	        	if(data){
 	        		window.LAST_MATCH_DATA = data;
 	        	}
 	        	switch(whatToProcess) {
 				case 'READ-MATCH-AND-POPULATE':
 					if(data){
-	
 					    var currentInning = getCurrentInning(data);
-	
-					    /*
-					     * Save the latest first innings data.
-					     */
-					    if(
-					        !SECOND_INNING_STARTED &&
-					        currentInning &&
-					        String(currentInning.inningNumber) === '1'
+					    if(!SECOND_INNING_STARTED && currentInning && String(currentInning.inningNumber) === '1'
 					    ){
 					        FIRST_INNING_DATA = data;
 					    }
-	
-					    /*
-					     * Your existing code.
-					     */
-					    addItemsToList(
-					        whatToProcess,
-					        data
-					    );
-	
-					    document.getElementById(
-					        'matchFileTimeStamp'
-					    ).value = data.setup.matchFileTimeStamp;
+					    addItemsToList(whatToProcess,data);
+					    document.getElementById('matchFileTimeStamp').value = data.setup.matchFileTimeStamp;
 					} else if($('#select_page').length && $('#select_page').val() == 'fruit'){
-						/* server responded but with no data - surface it instead of a blank screen */
 						$('#fruit_captions_div').html(
 							'<div style="color:#F7D774;background:#0A1747;padding:24px;font-family:Segoe UI,Arial,sans-serif;font-size:16px;border:2px solid #F2C230;">' +
 							'Server returned no match data for this request.' +
@@ -204,98 +206,39 @@ var FIRST_INNING_DATA = null;
 	        	}
 		    },
 			error : function(e) {
-	
-			    console.log(
-			        'Error occured in ' +
-			        whatToProcess +
-			        ' with error description = ' +
-			        e
-			    );
-	
-			    if(
-			        whatToProcess == 'READ-MATCH-AND-POPULATE' &&
-			        $('#select_page').length &&
-			        $('#select_page').val() == 'fruit' &&
-					FIRST_INNING_DATA
-			    ){
-					
+			    console.log('Error occured in ' +  whatToProcess + ' with error description = ' + e);
+			    if(whatToProcess == 'READ-MATCH-AND-POPULATE' &&  $('#select_page').length &&  $('#select_page').val() == 'fruit' && FIRST_INNING_DATA){
 					var secondInningPaused = false;
-
-					if(
-					    FIRST_INNING_DATA.match &&
-					    Array.isArray(FIRST_INNING_DATA.match.inning)
+					if(FIRST_INNING_DATA.match && Array.isArray(FIRST_INNING_DATA.match.inning)
 					){
-
 					    FIRST_INNING_DATA.match.inning.forEach(function(inn){
-
-					        if(
-					            String(inn.inningNumber) === '2' &&
-					            String(inn.inningStatus || '').toUpperCase() === 'PAUSE' &&
-					            inn.bowlingCard == null
+					        if(String(inn.inningNumber) === '2' && String(inn.inningStatus || '').toUpperCase() === 'PAUSE' && inn.bowlingCard == null
 					        ){
-
 					            secondInningPaused = true;
 					        }
-
 					    });
 					}
-	
 					var target = null;
-
 					if(FIRST_INNING_DATA){
-
 					    var firstInning = null;
-
-					    if(
-					        FIRST_INNING_DATA.match &&
-					        Array.isArray(FIRST_INNING_DATA.match.inning)
+					    if(FIRST_INNING_DATA.match && Array.isArray(FIRST_INNING_DATA.match.inning)
 					    ){
-
 					        FIRST_INNING_DATA.match.inning.forEach(function(inn){
-
 					            if(String(inn.inningNumber) === '1'){
 					                firstInning = inn;
 					            }
-
 					        });
 					    }
-
 					    if(firstInning){
-
-					        target =
-					            (parseInt(firstInning.totalRuns, 10) || 0) + 1;
-
+					        target = (parseInt(firstInning.totalRuns, 10) || 0) + 1;
 					    }
 					}
 	
-	
-			        /*
-			         * Show target instead of the error message.
-			         */
 			        if(secondInningPaused && target !== null){
-	
-			            $('#fruit_captions_div').html(
-	
-			                '<div style="' +
-			                'color:#F7D774;' +
-			                'background:#0A1747;' +
-			                'padding:24px;' +
-			                'font-family:Segoe UI,Arial,sans-serif;' +
-			                'font-size:32px;' +
-			                'font-weight:bold;' +
-			                'text-align:center;' +
-			                'border:2px solid #F2C230;' +
-			                '">' +
-	
-			                'TARGET: ' + target +
-	
-			                '</div>'
-			            );
-	
-			            document.getElementById(
-			                'fruit_captions_div'
-			            ).style.display = '';
-	
+			            $('#fruit_captions_div').html( '<div style="' + 'color:#F7D774;' + 'background:#0A1747;' + 'padding:24px;' +
+			                'font-family:Segoe UI,Arial,sans-serif;' + 'font-size:32px;' + 'font-weight:bold;' + 'text-align:center;' + 'border:2px solid #F2C230;' + '">' +
+			                'TARGET: ' + target + '</div>' );
+			            document.getElementById('fruit_captions_div').style.display = '';
 			        }
 			    }
 			}
@@ -305,92 +248,58 @@ var FIRST_INNING_DATA = null;
 	function addItemsToList(whatToProcess, dataToProcess)
 	{
 		switch (whatToProcess) {
-	
 		case 'READ-MATCH-AND-POPULATE':
 	
-			/*
-			 * ---------------------------------------------------------
-			 * FRUIT PAGE
-			 * ---------------------------------------------------------
-			 */
+			/*FRUIT PAGE*/
 			if($('#select_page').length && $('#select_page').val() == 'fruit'){
-	
 				if(typeof renderFruitBoard === 'function'){
-	
 					try{
 						renderFruitBoard(dataToProcess);
-	
 					}catch(fbErr){
-	
 						console.error('renderFruitBoard threw an error:', fbErr);
-	
 						$('#fruit_captions_div').html(
 							'<div style="color:#F7D774;background:#0A1747;padding:24px;' +
 							'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
 							'border:2px solid #F2C230;">' +
 							'Fruit board failed to render.<br>' +
 							'Open browser DevTools (F12) &rarr; Console tab and send me the red error text.' +
-							'</div>'
-						);
-	
+							'</div>');
 						document.getElementById('fruit_captions_div').style.display = '';
 					}
-	
 				}else{
-	
-					console.error(
-						'renderFruitBoard is undefined - fruit-board.js did not load.'
-					);
-	
+					console.error('renderFruitBoard is undefined - fruit-board.js did not load.');
+					
 					$('#fruit_captions_div').html(
 						'<div style="color:#F7D774;background:#0A1747;padding:24px;' +
 						'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
 						'border:2px solid #F2C230;">' +
 						'fruit-board.js was not loaded by the browser.' +
-						'</div>'
-					);
-	
+						'</div>');
 					document.getElementById('fruit_captions_div').style.display = '';
 				}
-	
 				return;
 			}
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * TEST FRUIT PAGE
-			 * ---------------------------------------------------------
-			 */
+			/*TEST FRUIT PAGE*/
 			if($('#select_page').length && $('#select_page').val() == 'testfruit'){
-
 				if(typeof renderTestFruitBoard === 'function'){
-
 					try{
 						renderTestFruitBoard(dataToProcess);
-
 					}catch(tfbErr){
-
 						console.error('renderTestFruitBoard threw an error:', tfbErr);
-
 						$('#fruit_captions_div').html(
 							'<div style="color:#F7D774;background:#0A1747;padding:24px;' +
 							'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
 							'border:2px solid #F2C230;">' +
 							'Test fruit board failed to render.<br>' +
 							'Open browser DevTools (F12) &rarr; Console tab and send me the red error text.' +
-							'</div>'
-						);
-
+							'</div>');
 						document.getElementById('fruit_captions_div').style.display = '';
 					}
-
 				}else{
-
-					console.error(
-						'renderTestFruitBoard is undefined - test-fruit-board.js did not load.'
-					);
-
+					console.error('renderTestFruitBoard is undefined - test-fruit-board.js did not load.');
+					
 					$('#fruit_captions_div').html(
 						'<div style="color:#F7D774;background:#0A1747;padding:24px;' +
 						'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
@@ -398,56 +307,51 @@ var FIRST_INNING_DATA = null;
 						'test-fruit-board.js was not loaded by the browser.' +
 						'</div>'
 					);
-
 					document.getElementById('fruit_captions_div').style.display = '';
 				}
-
 				return;
 			}
 	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * CLEAR OLD TEAM DATA
-			 * ---------------------------------------------------------
-			 */
+			/*ISPL FRUIT PAGE*/
+			if($('#select_page').length && $('#select_page').val() == 'isplfruit'){
+			    if(typeof renderIsplFruitBoard === 'function'){
+			        try{
+			            renderIsplFruitBoard(dataToProcess);
+			        }catch(ifbErr){
+			            console.error('renderIsplFruitBoard threw an error:', ifbErr);
+			            $('#fruit_captions_div').html(
+			                '<div style="color:#F7D774;background:#0A1747;padding:24px;' +
+			                'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
+			                'border:2px solid #F2C230;">ISPL fruit board failed to render.<br>' +
+			                'Open browser DevTools (F12) &rarr; Console tab for the error.</div>');
+			            document.getElementById('fruit_captions_div').style.display = '';
+			        }
+			    }else{
+			        console.error('renderIsplFruitBoard is undefined - ispl-fruit-board.js did not load.');
+			        $('#fruit_captions_div').html(
+			            '<div style="color:#F7D774;background:#0A1747;padding:24px;' +
+			            'font-family:Segoe UI,Arial,sans-serif;font-size:16px;' +
+			            'border:2px solid #F2C230;">ispl-fruit-board.js was not loaded by the browser.</div>');
+			        document.getElementById('fruit_captions_div').style.display = '';
+			    }
+			    return;
+			}
+			
+			
+			/*CLEAR OLD TEAM DATA */
 			$('#fruit_captions_div').empty();
 			$('#fruit_teams_div').empty();
-	
 	
 			if(!dataToProcess || !dataToProcess.setup){
 				return;
 			}
-	
-	
 			var setup = dataToProcess.setup;
-	
 			var homeSquad = setup.homeSquad || [];
 			var awaySquad = setup.awaySquad || [];
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * GET SUBSTITUTE DATA
-			 *
-			 * First we check for a separate substitute array.
-			 *
-			 * Supported names:
-			 *
-			 * homeSubstitute
-			 * homeSubstitutes
-			 * homeSubs
-			 * homeSub
-			 * homeBench
-			 *
-			 * Same for away.
-			 *
-			 * If no separate array exists, players after the
-			 * first 11 players are treated as substitutes.
-			 * ---------------------------------------------------------
-			 */
+			/*GET SUBSTITUTE DATA*/
 			function getSubstitutes(side, squad){
-	
 				var possibleNames = [
 					side + 'Substitute',
 					side + 'Substitutes',
@@ -455,48 +359,26 @@ var FIRST_INNING_DATA = null;
 					side + 'Sub',
 					side + 'Bench'
 				];
-	
 				var substitutes = [];
-	
 				for(var i = 0; i < possibleNames.length; i++){
-	
 					var value = setup[possibleNames[i]];
-	
 					if(Array.isArray(value)){
-	
 						substitutes = value;
 						break;
 					}
 				}
 	
-	
-				/*
-				 * If backend does not have a separate substitute array,
-				 * consider players after the first 11 as substitutes.
-				 */
 				if(substitutes.length === 0 && squad.length > 11){
-	
 					substitutes = squad.slice(11);
 				}
-	
 				return substitutes;
 			}
-	
-	
 			var homeSubstitutes = getSubstitutes('home', homeSquad);
 			var awaySubstitutes = getSubstitutes('away', awaySquad);
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * REMOVE SUBSTITUTES FROM PLAYING SQUAD
-			 *
-			 * This is important when the backend sends 12/13 players
-			 * inside homeSquad / awaySquad.
-			 * ---------------------------------------------------------
-			 */
-			if(
-				homeSubstitutes.length > 0 &&
+			/*REMOVE SUBSTITUTES FROM PLAYING SQUAD*/
+			if(homeSubstitutes.length > 0 &&
 				!Array.isArray(setup.homeSubstitute) &&
 				!Array.isArray(setup.homeSubstitutes) &&
 				!Array.isArray(setup.homeSubs) &&
@@ -507,8 +389,7 @@ var FIRST_INNING_DATA = null;
 			}
 	
 	
-			if(
-				awaySubstitutes.length > 0 &&
+			if(awaySubstitutes.length > 0 &&
 				!Array.isArray(setup.awaySubstitute) &&
 				!Array.isArray(setup.awaySubstitutes) &&
 				!Array.isArray(setup.awaySubs) &&
@@ -518,71 +399,35 @@ var FIRST_INNING_DATA = null;
 				awaySquad = awaySquad.slice(0, 11);
 			}
 	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * DETERMINE WHETHER SUBSTITUTE COLUMNS ARE REQUIRED
-			 * ---------------------------------------------------------
-			 */
+			/* DETERMINE WHETHER SUBSTITUTE COLUMNS ARE REQUIRED*/
 			var hasHomeSubstitutes = homeSubstitutes.length > 0;
 			var hasAwaySubstitutes = awaySubstitutes.length > 0;
-	
 			var hasSubstitutes = hasHomeSubstitutes || hasAwaySubstitutes;
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * FIND TOSS INFORMATION
-			 * ---------------------------------------------------------
-			 */
+			/*FIND TOSS INFORMATION*/
 			var tossText = '';
-	
 			if(dataToProcess.match && dataToProcess.match.inning){
-	
 				dataToProcess.match.inning.forEach(function(inn){
-	
 					if(inn.isCurrentInning == 'YES' && inn.stats){
-	
 						if(inn.stats.TOSS){
-	
 							tossText = String(inn.stats.TOSS).toUpperCase();
-	
-							/*
-							 * Keep the original toss sentence, but replace a short
-							 * team-name token with the configured full team name.
-							 */
-							var homeFullTeamName = String(
-								(setup.homeTeam && setup.homeTeam.teamName1) || ''
-							).toUpperCase();
-	
-							var awayFullTeamName = String(
-								(setup.awayTeam && setup.awayTeam.teamName1) || ''
-							).toUpperCase();
-	
+							var homeFullTeamName = String((setup.homeTeam && setup.homeTeam.teamName1) || '').toUpperCase();
+							var awayFullTeamName = String((setup.awayTeam && setup.awayTeam.teamName1) || '').toUpperCase();
 							function replaceShortTeamName(toss, fullName){
-	
 								if(!fullName || toss.indexOf(fullName) !== -1){
 									return toss;
 								}
-	
 								var parts = fullName.trim().split(/\s+/);
-	
 								if(parts.length === 0){
 									return toss;
 								}
-	
 								var shortName = parts[parts.length - 1];
-	
 								if(!shortName){
 									return toss;
 								}
-	
-								return toss.replace(
-									new RegExp('\\b' + shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'),
-									fullName
-								);
+								return toss.replace(new RegExp('\\b' + shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), fullName);
 							}
-	
 							tossText = replaceShortTeamName(tossText, homeFullTeamName);
 							tossText = replaceShortTeamName(tossText, awayFullTeamName);
 						}
@@ -591,15 +436,9 @@ var FIRST_INNING_DATA = null;
 			}
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * CREATE MAIN TABLE
-			 * ---------------------------------------------------------
-			 */
+			/*CREATE MAIN TABLE*/
 			var table_team = document.createElement('table');
-	
 			table_team.className = 'table table-bordered';
-	
 			table_team.style.width = '100%';
 			table_team.style.height = '100vh';
 			table_team.style.margin = '0';
@@ -608,44 +447,15 @@ var FIRST_INNING_DATA = null;
 			table_team.style.borderCollapse = 'collapse';
 			table_team.style.fontFamily = 'Rockwell, Georgia, serif';
 			table_team.style.backgroundColor = '#F2C230';
-	
-	
 			var tbody = document.createElement('tbody');
-	
 			table_team.appendChild(tbody);
-	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * COLUMN COUNT
-			 *
-			 * WITH SUBSTITUTE:
-			 *
-			 * HOME SQUAD | SUBSTITUTE | AWAY SQUAD | SUBSTITUTE
-			 *
-			 * WITHOUT SUBSTITUTE:
-			 *
-			 * HOME SQUAD | AWAY SQUAD
-			 * ---------------------------------------------------------
-			 */
 			var columnCount = hasSubstitutes ? 4 : 2;
-	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * HELPER - CREATE CELL
-			 * ---------------------------------------------------------
-			 */
 			function createCell(row, text, colspan){
-	
 				var cell = row.insertCell(-1);
-	
 				cell.innerHTML = text || '';
-	
 				if(colspan){
 					cell.colSpan = colspan;
 				}
-	
 				cell.style.border = '1px solid #111';
 				cell.style.textAlign = 'center';
 				cell.style.verticalAlign = 'middle';
@@ -655,127 +465,67 @@ var FIRST_INNING_DATA = null;
 			}
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * HEADER
-			 * ---------------------------------------------------------
-			 */
+			/* HEADER */
 			var headerRow = tbody.insertRow(-1);
-	
-			var headerCell = createCell(
-				headerRow,
-				'',
-				columnCount
-			);
-	
+			var headerCell = createCell(headerRow, '', columnCount);
 			headerCell.style.padding = '0';
 			headerCell.style.border = 'none';
 			headerCell.style.height = '70px';
-	
 			var headerHTML = '';
 			var clientLogoFile = $('#client_logo_file').val();
-	
 			headerHTML += '<div class="fb-header">';
 			headerHTML += '  <div class="fb-logo"><img class="fb-logo-image" src="resources/Images/doad_logo_header.png"  alt="Design on a Dime"> Design on a Dime</div>';
 			headerHTML += '  <div class="fb-title">';
-			headerHTML += '    <div class="fb-tourney">' +
-				String(setup.tournament || '').toUpperCase() +
-			'</div>';
-			headerHTML += '    <div class="fb-match">' +
-				String(setup.matchIdent || '').toUpperCase() +
-				' : ' +
-				String((setup.homeTeam && setup.homeTeam.teamName4) || '').toUpperCase() +
-				' vs ' +
-				String((setup.awayTeam && setup.awayTeam.teamName4) || '').toUpperCase() +
-			'</div>';
+			headerHTML += '    <div class="fb-tourney">' + String(setup.tournament || '').toUpperCase() + '</div>';
+			headerHTML += '    <div class="fb-match">' + String(setup.matchIdent || '').toUpperCase() + ' : ' +
+				String((setup.homeTeam && setup.homeTeam.teamName4) || '').toUpperCase() + ' vs ' +
+				String((setup.awayTeam && setup.awayTeam.teamName4) || '').toUpperCase() + '</div>';
 			headerHTML += '  </div>';
 			if(clientLogoFile){
 				headerHTML += '  <div class="fb-client-logo"><img class="fb-client-logo-image" src="resources/Images/' + clientLogoFile + '" alt="Client Logo"></div>';
 			}
 			headerHTML += '</div>';
-	
 			headerCell.innerHTML = headerHTML;
-	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * TEAM NAME ROW
-			 * ---------------------------------------------------------
-			 */
+			
+			/* TEAM NAME ROW*/
 			var teamRow = tbody.insertRow(-1);
 	
-	
 			if(hasSubstitutes){
-	
-				var homeTeamCell = createCell(
-					teamRow,
-					setup.homeTeam.teamName1,
-					2
-				);
-	
-				var awayTeamCell = createCell(
-					teamRow,
-					setup.awayTeam.teamName1,
-					2
-				);
+				var homeTeamCell = createCell(teamRow, setup.homeTeam.teamName1, 2);
+				var awayTeamCell = createCell(teamRow, setup.awayTeam.teamName1, 2);
 	
 				homeTeamCell.style.width = '50%';
 				awayTeamCell.style.width = '50%';
-	
 				homeTeamCell.className += ' fb-team-cell';
 				awayTeamCell.className += ' fb-team-cell';
-	
 				homeTeamCell.style.backgroundColor = '#F2C230';
 				awayTeamCell.style.backgroundColor = '#F2C230';
-	
 				homeTeamCell.style.fontSize = '34px';
 				awayTeamCell.style.fontSize = '34px';
-	
 				homeTeamCell.style.fontWeight = '900';
 				awayTeamCell.style.fontWeight = '900';
-	
 				homeTeamCell.style.height = '60px';
 				awayTeamCell.style.height = '60px';
 	
 			}else{
-	
-				var homeTeamCell = createCell(
-					teamRow,
-					setup.homeTeam.teamName1
-				);
-	
-				var awayTeamCell = createCell(
-					teamRow,
-					setup.awayTeam.teamName1
-				);
-	
+				var homeTeamCell = createCell(teamRow, setup.homeTeam.teamName1);
+				var awayTeamCell = createCell(teamRow, setup.awayTeam.teamName1);
 				homeTeamCell.style.width = '50%';
 				awayTeamCell.style.width = '50%';
-	
 				homeTeamCell.className += ' fb-team-cell';
 				awayTeamCell.className += ' fb-team-cell';
-	
 				homeTeamCell.style.fontSize = '34px';
 				awayTeamCell.style.fontSize = '34px';
-	
 				homeTeamCell.style.fontWeight = '900';
 				awayTeamCell.style.fontWeight = '900';
-	
 				homeTeamCell.style.height = '60px';
 				awayTeamCell.style.height = '60px';
 			}
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * COLUMN HEADER
-			 * ---------------------------------------------------------
-			 */
+			/*COLUMN HEADER*/
 			var columnHeaderRow = tbody.insertRow(-1);
-	
-	
 			if(hasSubstitutes){
-	
 				var h1 = createCell(columnHeaderRow, 'PLAYING 11');
 				var h2 = createCell(columnHeaderRow, 'IMP/SUB OPTIONS');
 				var h3 = createCell(columnHeaderRow, 'PLAYING 11');
@@ -787,193 +537,99 @@ var FIRST_INNING_DATA = null;
 				h4.style.width = '25%';
 	
 				[h1,h2,h3,h4].forEach(function(cell){
-	
 					cell.className += ' fb-column-head';
-	
 					cell.style.height = '45px';
 					cell.style.backgroundColor = '#F2C230';
 					cell.style.fontSize = '22px';
 					cell.style.fontWeight = '900';
-	
 				});
-	
 			}else{
 	
 				var h1 = createCell(columnHeaderRow, 'PLAYING 11');
 				var h2 = createCell(columnHeaderRow, 'PLAYING 11');
-	
 				h1.style.width = '50%';
 				h2.style.width = '50%';
-	
 				[h1,h2].forEach(function(cell){
-	
 					cell.className += ' fb-column-head';
-	
 					cell.style.height = '45px';
 					cell.style.backgroundColor = '#F2C230';
 					cell.style.fontSize = '22px';
 					cell.style.fontWeight = '900';
-	
 				});
 			}
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * PLAYER NAME HELPER
-			 * ---------------------------------------------------------
-			 */
+			/*PLAYER NAME HELPER*/
 			function getPlayerName(player){
-	
 				if(!player){
 					return '';
 				}
-	
 				var name = player.full_name || player.name || '';
-	
 				if(player.captainWicketKeeper == 'wicket_keeper'){
-	
 					name += ' (WK)';
-	
 				}else if(player.captainWicketKeeper == 'captain'){
-	
 					name += ' (C)';
-	
 				}else if(player.captainWicketKeeper == 'captain_wicket_keeper'){
-	
 					name += ' (C&WK)';
 				}
-	
 				return name;
 			}
 	
 	
-			/*
-			 * ---------------------------------------------------------
-			 * PLAYER ROWS
-			 * ---------------------------------------------------------
-			 */
-			var maxRows = Math.max(
-				homeSquad.length,
-				awaySquad.length,
-				homeSubstitutes.length,
-				awaySubstitutes.length,
-				11
-			);
-	
+			/*PLAYER ROWS*/
+			var maxRows = Math.max(homeSquad.length, awaySquad.length, homeSubstitutes.length, awaySubstitutes.length, 11);
 	
 			for(var i = 0; i < maxRows; i++){
-	
 				var playerRow = tbody.insertRow(-1);
-	
-	
 				if(hasSubstitutes){
-	
-					var homePlayerCell = createCell(
-						playerRow,
-						getPlayerName(homeSquad[i])
-					);
-	
-					var homeSubCell = createCell(
-						playerRow,
-						getPlayerName(homeSubstitutes[i])
-					);
-	
-					var awayPlayerCell = createCell(
-						playerRow,
-						getPlayerName(awaySquad[i])
-					);
-	
-					var awaySubCell = createCell(
-						playerRow,
-						getPlayerName(awaySubstitutes[i])
-					);
-	
+					var homePlayerCell = createCell(playerRow, getPlayerName(homeSquad[i]));
+					var homeSubCell = createCell(playerRow, getPlayerName(homeSubstitutes[i]));
+					var awayPlayerCell = createCell(playerRow, getPlayerName(awaySquad[i]));
+					var awaySubCell = createCell(playerRow, getPlayerName(awaySubstitutes[i]));
 	
 					homePlayerCell.style.width = '25%';
 					homeSubCell.style.width = '25%';
 					awayPlayerCell.style.width = '25%';
 					awaySubCell.style.width = '25%';
-	
-	
 					[
 						homePlayerCell,
 						homeSubCell,
 						awayPlayerCell,
 						awaySubCell
 					].forEach(function(cell){
-	
 						cell.className += ' fb-player-cell';
-	
 						cell.style.backgroundColor = '#F2C230';
 						cell.style.fontSize = '25px';
 						cell.style.fontWeight = '700';
 						cell.style.height = '48px';
-	
 					});
 	
-	
-					/*
-					 * Substitute cells get slightly different
-					 * visual treatment.
-					 */
 					homeSubCell.className += ' fb-substitute-cell';
 					awaySubCell.className += ' fb-substitute-cell';
 	
 					homeSubCell.style.backgroundColor = '#E6B91F';
 					awaySubCell.style.backgroundColor = '#E6B91F';
-	
-	
 				}else{
-	
-					var homePlayerCell = createCell(
-						playerRow,
-						getPlayerName(homeSquad[i])
-					);
-	
-					var awayPlayerCell = createCell(
-						playerRow,
-						getPlayerName(awaySquad[i])
-					);
-	
-	
+					var homePlayerCell = createCell(playerRow, getPlayerName(homeSquad[i]));
+					var awayPlayerCell = createCell(playerRow, getPlayerName(awaySquad[i]));
 					homePlayerCell.style.width = '50%';
 					awayPlayerCell.style.width = '50%';
-	
-	
-					[
-						homePlayerCell,
-						awayPlayerCell
-					].forEach(function(cell){
-	
+					[homePlayerCell, awayPlayerCell].forEach(function(cell){
+
 						cell.className += ' fb-player-cell';
-	
 						cell.style.backgroundColor = '#F2C230';
 						cell.style.fontSize = '25px';
 						cell.style.fontWeight = '700';
 						cell.style.height = '48px';
-	
 					});
 				}
 			}
 	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * FOOTER / TOSS
-			 * ---------------------------------------------------------
-			 */
+			/*FOOTER / TOSS*/
 			var footerRow = tbody.insertRow(-1);
-	
-			var footerCell = createCell(
-				footerRow,
-				tossText,
-				columnCount
-			);
-	
+			var footerCell = createCell(footerRow, tossText, columnCount);
 	
 			footerCell.className += ' fb-footer-cell';
-	
 			footerCell.style.backgroundColor = '#0A1747';
 			footerCell.style.color = '#FFFFFF';
 			footerCell.style.fontSize = '28px';
@@ -982,53 +638,20 @@ var FIRST_INNING_DATA = null;
 			footerCell.style.textAlign = 'center';
 			footerCell.style.verticalAlign = 'middle';
 	
-	
-	
-			/*
-			 * ---------------------------------------------------------
-			 * PREMIUM TEAMS GRAPHIC CSS
-			 * ---------------------------------------------------------
-			 */
+			/* PREMIUM TEAMS GRAPHIC CSS*/
 			if(!document.getElementById('fb-teams-premium-style')){
-	
 				var teamsStyle = document.createElement('style');
 				teamsStyle.id = 'fb-teams-premium-style';
+				teamsStyle.innerHTML ='html, body{' + 'margin:0 !important;' + 'padding:0 !important;' + 'width:100% !important;' +
+						'height:100% !important;' + 'overflow:hidden !important;' + 'background:#0A1747 !important;' + '}' +
 	
-				teamsStyle.innerHTML =
-					'html, body{' +
-						'margin:0 !important;' +
-						'padding:0 !important;' +
-						'width:100% !important;' +
-						'height:100% !important;' +
-						'overflow:hidden !important;' +
-						'background:#0A1747 !important;' +
-					'}' +
+					'#fruit_teams_div{' + 'position:fixed !important;' + 'top:0 !important;' + 'left:0 !important;' + 'right:0 !important;' +
+						'bottom:0 !important;' + 'width:100vw !important;' + 'height:100vh !important;' + 'margin:0 !important;' +
+						'padding:0 !important;' + 'overflow:hidden !important;' + 'background:#0A1747 !important;' + 'box-sizing:border-box !important;' + '}' +
 	
-					'#fruit_teams_div{' +
-						'position:fixed !important;' +
-						'top:0 !important;' +
-						'left:0 !important;' +
-						'right:0 !important;' +
-						'bottom:0 !important;' +
-						'width:100vw !important;' +
-						'height:100vh !important;' +
-						'margin:0 !important;' +
-						'padding:0 !important;' +
-						'overflow:hidden !important;' +
-						'background:#0A1747 !important;' +
-						'box-sizing:border-box !important;' +
-					'}' +
-	
-					'#fruit_teams_div table{' +
-						'width:100% !important;' +
-						'height:100% !important;' +
-						'margin:0 !important;' +
-						'padding:0 !important;' +
-						'border-collapse:collapse !important;' +
-						'table-layout:fixed !important;' +
-						'background:#0A1747 !important;' +
-						'font-family:"Oswald","Segoe UI",Arial,sans-serif !important;' +
-					'}' +
+					'#fruit_teams_div table{' + 'width:100% !important;' + 'height:100% !important;' + 'margin:0 !important;' + 'padding:0 !important;' +
+						'border-collapse:collapse !important;' + 'table-layout:fixed !important;' + 'background:#0A1747 !important;' +
+						'font-family:"Oswald","Segoe UI",Arial,sans-serif !important;' + '}' +
 	
 					'#fruit_teams_div td{' +
 						'border:1px solid #000 !important;' +
@@ -1251,23 +874,12 @@ var FIRST_INNING_DATA = null;
 				});
 	
 				document.getElementById('fruit_teams_div').style.display = '';
-	
 			}
-	
-	
 			if($('#select_page').val() == 'ident'){
-	
 				document.getElementById('fruit_ident_div').style.display = '';
-	
 			}
-	
-	
-			/*
-			 * Prevent browser scrolling.
-			 */
+			/*Prevent browser scrolling.*/
 			$("body").css("overflow", "hidden");
-	
-	
 			break;
 		}
 	}
