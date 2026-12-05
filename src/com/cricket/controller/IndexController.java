@@ -577,14 +577,13 @@ session_Configurations = new Configurations();
 			            if (crTarget <= 0) continue;
 
 			            if (ovRuns >= crTarget) {
-			                bonusTotal += ovRuns;          // achieved, even mid-over: double the over runs
+			                bonusTotal += ovRuns;  
 			            } else if (ovBalls >= 6) {
-			                bonusTotal -= (ovRuns / 2);    // PENALTY: over finished, target missed
+			                bonusTotal -= (ovRuns / 2);   
 			            }
-			            // else: over still running, target not reached yet -> 0
+			           
 			        }
 
-			        // base score + bonus, recalculated on every poll (never compounds)
 			        String dtKey = session_match.getMatch().getMatchFileName() + "_" + inn.getInningNumber();
 			        int currentTotal = inn.getTotalRuns();
 			        Integer applied = dtAppliedRuns.get(dtKey);

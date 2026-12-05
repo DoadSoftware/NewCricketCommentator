@@ -512,6 +512,9 @@ function renderTestFruitBoard(dataToProcess){
 	}
 	var ppRaw = fb_statVal(inn, 'POWERPLAY');
 	var isPowerplay = (ppRaw && ppRaw !== '');
+	if (String(setup.matchType || '').toUpperCase() === 'T20_TEST' && window.TFB_HIDE_POWERPLAY) {
+	    isPowerplay = false;
+	}
 
 	var oppInning = null;
 	fb_arr(dataToProcess.match.inning).forEach(function(x){ if(x.battingTeamId == bowlingTeamId){ oppInning = x; } });
@@ -787,7 +790,8 @@ function renderTestFruitBoard(dataToProcess){
 	                tfb_overBowledToday += (parseInt(s.totalBalls, 10) || 0);
 	            }
 	        });
-	        var tfb_maxBalls = (parseInt(dataToProcess.match.matchFinishTime.max_overs, 10) || 0) * 6;
+			var tfb_maxOversParts = String(dataToProcess.match.matchFinishTime.max_overs).split('.');
+			var tfb_maxBalls = ((parseInt(tfb_maxOversParts[0], 10) || 0) * 6) + (parseInt(tfb_maxOversParts[1], 10) || 0);
 	        tfb_oversRemaining = tfb_overBalls(0, tfb_maxBalls - tfb_overBowledToday);
 	    }
 	    var tfb_currentOverRate = tfb_overRate(inn.totalOvers, inn.totalBalls, inn.duration);
@@ -922,6 +926,11 @@ function renderTestFruitBoard(dataToProcess){
 			    var isRetiredHurt = (uiStatus == 'RETIRED HURT');
 			    var isConcussed = (uiStatus == 'CONCUSSED');
 				var hasBatted = (bc.status == 'NOT OUT') ||  (bc.status == 'OUT') || isRetiredHurt || isConcussed;
+
+				/* T20_TEST: show only batters who have batted (not out / out), hide "still to bat" */
+				if (String(setup.matchType || '').toUpperCase() === 'T20_TEST' && !hasBatted) {
+				    return;
+				}
 				
 			    /* ---------- dismissal / status ---------- */
 			    var dismissalText = '';
@@ -1284,6 +1293,13 @@ function tfb_toggleEquation(){
 	if(window.LAST_MATCH_DATA){
 		renderTestFruitBoard(window.LAST_MATCH_DATA);
 	}
+}
+
+function tfb_togglePowerplay(){
+    window.TFB_HIDE_POWERPLAY = !window.TFB_HIDE_POWERPLAY;
+    if(window.LAST_MATCH_DATA){
+        renderTestFruitBoard(window.LAST_MATCH_DATA);
+    }
 }
 
 function fb_fitToViewport(){

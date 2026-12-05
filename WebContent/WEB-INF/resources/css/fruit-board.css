@@ -284,7 +284,7 @@ font-size:clamp(29px,3.1vw,36px);
 
 /* STRIKE RATE - e.g. 433.3 */
 .fb-battable .fb-tbl-sr {
-    font-size: 1.68em;
+    font-size: 1.45em;
     white-space: nowrap;
     overflow: visible;
     text-overflow: clip;
@@ -311,22 +311,22 @@ font-size:clamp(29px,3.1vw,36px);
 
 /* Normal values - e.g. 40 (20) */
 .fb-battable .fb-tbl-rb.fb-rb-normal {
-    font-size: 1.40em;
+    font-size: 1.75em;
 }
 
 /* Slightly longer - e.g. 100 (60) / 280 (188) */
 .fb-battable .fb-tbl-rb.fb-rb-small-1 {
-    font-size: 1.25em;
+    font-size: 1.60em;
 }
 
 /* Long values */
 .fb-battable .fb-tbl-rb.fb-rb-small-2 {
-    font-size: 1.15em;
+    font-size: 1.45em;
 }
 
 /* Very long values */
 .fb-battable .fb-tbl-rb.fb-rb-small-3 {
-    font-size: 1.05em;
+    font-size: 1.30em;
 }
 
 /* RUNS - keep this large */
@@ -383,7 +383,7 @@ font-size:clamp(29px,3.1vw,36px);
 }
 
 .fb-battable td.fb-bat-4s6s {
-    font-size: 1.70em;
+    font-size: 1.45em;
 }
 
 .fb-battable td.fb-bat-dots {
@@ -455,7 +455,7 @@ font-size:clamp(29px,3.1vw,36px);
 
 /* Bowler figures */
 .fb-bowltable td.fb-bowler-fig {
-    font-size: 1.75em;
+    font-size: 1.95em;
 }
 
 /* Bowler overs */
@@ -470,7 +470,7 @@ font-size:clamp(29px,3.1vw,36px);
 
 /* Bowler economy */
 .fb-bowltable td.fb-bowler-econ {
-    font-size: 1.75em;
+    font-size: 1.95em;
 }
 
 .fb-bowltable .fb-player-head,

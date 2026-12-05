@@ -280,7 +280,7 @@ function fb_getTargetData(dataToProcess, inn){
 
 	var currentRuns = parseInt(fb_safe(inn.totalRuns,'0'),10) || 0;
 	var remaningRuns = target - currentRuns;
-	var totalOversLimit = parseInt(dataToProcess.setup.oversPerInnings || dataToProcess.setup.totalOvers, 10) || 20;
+	var totalOversLimit = parseInt(dataToProcess.setup.maxOvers || dataToProcess.setup.oversPerInnings || dataToProcess.setup.totalOvers, 10) || 20;
 	var totalMatchBalls = totalOversLimit * ballsPerOver;
 
 	var oversStatParts = fb_safe(fb_statVal(inn, 'OVER' + inn.inningNumber), '0.0').split('.');
@@ -368,6 +368,8 @@ function renderFruitBoard(dataToProcess){
 	console.log('inningStats:', inn.inningStats);
 	if(!inn){ return; }
 	var setup = dataToProcess.setup;
+	var fb_isILT20 = String(setup.tournament || '').toUpperCase().indexOf('ILT20') !== -1;
+	var fb_impLabel = fb_isILT20 ? 'SUB' : 'IMP';
 
 	var firstInning = fb_inningByNumber(dataToProcess, 1);
 	var secondInning = fb_inningByNumber(dataToProcess, 2);
@@ -648,20 +650,24 @@ function renderFruitBoard(dataToProcess){
 	var lastBoundaryBalls = fb_statVal(inn,'BOUNDARY');
 
 	/* ---------- phase wise score ---------- */
+	var fb_isODI = String(setup.matchType || '').trim().toUpperCase() === 'ODI';
+	var ph1Label = fb_isODI ? '1-9'  : '1-6';
+	var ph2Label = fb_isODI ? '10-36' : '7-15';
+	var ph3Label = fb_isODI ? '37-45' : '16-20';
 	var contextHtml = '';
 	if(inn.inningNumber == 1){
 	    contextHtml = '<div class="fb-context">' +
 			'<div class="fb-ph-title">SCORE BY PHASES</div>' + '<table>' + '<tr>' + '<th>OVERS</th>' + '<th>' + fb_esc(firstInningsTeamName) + '</th>' + '</tr>' +
-	        '<tr>' + '<td>1-6</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' + '</tr>' +
-	        '<tr>' + '<td>7-15</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' + '</tr>' +
-	        '<tr>' + '<td>16-20</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' + '</tr>' + '</table>' + '</div>';
+	        '<tr>' + '<td>' + ph1Label + '</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>' + ph2Label + '</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>' + ph3Label + '</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' + '</tr>' + '</table>' + '</div>';
 
 	} else {
 	    contextHtml = '<div class="fb-context">' + '<div class="fb-ph-title">SCORE BY PHASES</div>' + '<table>' +
 	        '<tr>' + '<th>OVERS</th>' + '<th>' + fb_esc(firstInningsTeamName) + '</th>' + '<th>' + fb_esc(secondInningsTeamName) + '</th>' + '</tr>' +
-	        '<tr>' + '<td>1-6</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE1'),'-') + '</td>' + '</tr>' +
-	        '<tr>' + '<td>7-15</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE2'),'-') + '</td>' + '</tr>' +
-	        '<tr>' + '<td>16-20</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE3'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>' + ph1Label + '</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE1'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE1'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>' + ph2Label + '</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE2'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE2'),'-') + '</td>' + '</tr>' +
+	        '<tr>' + '<td>' + ph3Label + '</td>' + '<td>' + fb_safe(fb_statVal(firstInning,'PHASE3'),'-') + '</td>' + '<td>' + fb_safe(fb_statVal(secondInning,'PHASE3'),'-') + '</td>' + '</tr>' +
 	        '</table>' +  '</div>';
 	}
 	var recentSummary = fb_safe(fb_statVal(inn, 'LAST_30_BALLS'), '');
@@ -727,14 +733,16 @@ function renderFruitBoard(dataToProcess){
 		        /* ======================================================
 		           NORMAL CHASE EQUATION
 		           ====================================================== */
-				   var equationMatch = equationText.match( /^(.+?)\s+NEED\s+(\d+)\s+RUNS?\s+TO\s+WIN\s+FROM\s+(\d+)\s+BALLS?(?:\s*(\(DLS\)))?$/i);
+				  var equationMatch = equationText.match( /^(.+?)\s+NEED\s+(\d+)\s+RUNS?\s+TO\s+WIN\s+FROM\s+(\d+(?:\.\d+)?)\s+(BALLS?|OVERS?)(?:\s*(\(DLS\)))?$/i);
 		        if(equationMatch){
 		            var equationTeam = equationMatch[1].trim();
 		            var equationRuns = equationMatch[2].trim();
 		            var equationBalls = equationMatch[3].trim();
 					var runsText = equationRuns === '1' ? 'RUN' : 'RUNS';
-					var ballsText = equationBalls === '1' ? 'BALL' : 'BALLS';
-		            var equationDls = equationMatch[4] ? equationMatch[4].trim() : '';
+					var ballsText = /^OVER/i.test(equationMatch[4])
+					? (equationBalls === '1' ? 'OVER' : 'OVERS')
+					: (equationBalls === '1' ? 'BALL' : 'BALLS');
+		            var equationDls = equationMatch[5] ? equationMatch[5].trim() : '';
 	            /* DLS/VJD */
 				
 	            var fb_backendDlsType = fb_statVal(inn, 'DLS_TYPE');
@@ -912,7 +920,7 @@ function renderFruitBoard(dataToProcess){
 			    }
 			    var impactTag = '';
 			    if (impactStatus == 'IMP_IN') {
-			        impactTag = '<span class="fb-impact-tag fb-impact-in">' + 'IMP' + '</span>';
+			        impactTag = '<span class="fb-impact-tag fb-impact-in">' + fb_impLabel + '</span>';
 			    } else if (impactStatus == 'IMP_OUT') {
 			        impactTag = '<span class="fb-impact-tag fb-impact-out">' + 'SUB' + '</span>';
 			    }
@@ -996,7 +1004,7 @@ function renderFruitBoard(dataToProcess){
 	    }
 	    var impactTag = '';
 	    if (impactStatus == 'IMP_IN') {
-	        impactTag = '<span class="fb-impact-tag fb-impact-in">' + 'IMP' + '</span>';
+	        impactTag = '<span class="fb-impact-tag fb-impact-in">' + fb_impLabel + '</span>';
 	    } else if (impactStatus == 'IMP_OUT') {
 	        impactTag = '<span class="fb-impact-tag fb-impact-out">' + 'SUB' + '</span>';
 	    }
