@@ -562,29 +562,15 @@ font-weight:700;
 font-size:clamp(22px,2.3vw,27px);
 }
 
-
-.fb-pp-badge{
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    min-width: 105px;
+#fruit_board.fb-ispl-board .fb-pp-badge{
+    min-width: 0 !important;
+    width: 30px !important;
     height: 30px;
-    padding: 0 12px;
-    background: #000;
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--spl-font-display);
-    font-size: 16px;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: .5px;
-    white-space: nowrap;
-    border-radius: 2px;
-    box-sizing: border-box;
-    z-index: 5;
+    padding: 0 !important;
+    letter-spacing: 0;
+    font-size: 18px;
 }
+
 /*Last wicket + target + since last boundary */
 .fb-infobar{
 background: var(--spl-navy-900);

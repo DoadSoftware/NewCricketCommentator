@@ -650,7 +650,7 @@ function renderFruitBoard(dataToProcess){
 	var lastBoundaryBalls = fb_statVal(inn,'BOUNDARY');
 
 	/* ---------- phase wise score ---------- */
-	var fb_isODI = String(setup.matchType || '').trim().toUpperCase() === 'ODI';
+	var fb_isODI = String(setup.matchType || '').trim().toUpperCase() === 'OD';
 	var ph1Label = fb_isODI ? '1-9'  : '1-6';
 	var ph2Label = fb_isODI ? '10-36' : '7-15';
 	var ph3Label = fb_isODI ? '37-45' : '16-20';

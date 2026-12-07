@@ -14,6 +14,13 @@ function fb_fitDismissals() {
         }
     });
 }
+
+function ispl_teamScore(inn){
+	var ts = fb_statVal(inn, 'TEAM_SCORE');
+	var m = (ts + '').match(/^\s*(\d+)\s*-\s*(\d+)\s*$/);
+	if(m){ return { runs: m[1], wkts: parseInt(m[2], 10) }; }
+	return { runs: fb_safe(inn ? inn.totalRuns : 0, '0'), wkts: parseInt(fb_safe(inn ? inn.totalWickets : 0, '0'), 10) || 0 };
+}
 function fb_findSquadName(dataToProcess, playerId){
 	var lists = [
 		fb_arr(dataToProcess.setup.homeSquad), fb_arr(dataToProcess.setup.homeOtherSquad), fb_arr(dataToProcess.setup.homeSubstitutes),
@@ -24,6 +31,27 @@ function fb_findSquadName(dataToProcess, playerId){
 		list.forEach(function(p){ if(p.playerId == playerId){ found = fb_playerName(p); } });
 	});
 	return found;
+}
+
+/* ---------- ISPL only: powerplay window helpers (logged values from match file) ---------- */
+function ispl_overToBalls(val, ballsPerOver){
+	if(val === undefined || val === null || (val + '').trim() === ''){ return null; }
+	var p = (val + '').trim().split('.');
+	return ((parseInt(p[0], 10) || 0) * ballsPerOver) + (parseInt(p[1], 10) || 0);
+}
+
+function ispl_isPowerplayActive(inn, oversStat, ballsPerOver){
+	if(!inn){ return false; }
+	var bowled = ispl_overToBalls(oversStat, ballsPerOver);
+	if(bowled === null){ return false; }
+	var keys = ['first', 'second', 'third'];
+	for(var i = 0; i < keys.length; i++){
+		var s = ispl_overToBalls(inn[keys[i] + 'PowerplayStartOver'], ballsPerOver);
+		var e = ispl_overToBalls(inn[keys[i] + 'PowerplayEndOver'], ballsPerOver);
+		if(s === null || e === null || e <= s){ continue; }   /* not logged */
+		if(bowled >= s && bowled < e){ return true; }
+	}
+	return false;
 }
 
 function fb_currentInning(dataToProcess){
@@ -397,8 +425,7 @@ function renderIsplFruitBoard(dataToProcess){
 		var _bl = fb_safe(inn.totalBalls, '0');
 		oversStat = _ov + '.' + _bl;
 	}
-	var ppRaw = fb_statVal(inn, 'POWERPLAY');
-	var isPowerplay = (ppRaw && ppRaw !== '');
+	var isPowerplay = ispl_isPowerplayActive(inn, oversStat, parseInt(setup.ballsPerOver, 10) || 6);
 
 	var oppInning = null;
 	fb_arr(dataToProcess.match.inning).forEach(function(x){ if(x.battingTeamId == bowlingTeamId){ oppInning = x; } });
@@ -784,9 +811,8 @@ function renderIsplFruitBoard(dataToProcess){
 	bottomRightHtml += '</div>';
 
 	/* ---------- stage stats (fours/sixes/at this stage/dots/reviews) ---------- */
-	var firstInningsScoreLabel = firstInning ? firstInningsTeamName + ' (' + fb_safe(firstInning.totalRuns,'0') + '-' + fb_safe(firstInning.totalWickets,'0') + ')' : '';
-
-	var secondInningsScoreLabel = secondInning ? secondInningsTeamName + ' (' + fb_safe(secondInning.totalRuns,'0') + '-' + fb_safe(secondInning.totalWickets,'0') + ')' : '';
+	var firstInningsScoreLabel = firstInning ? firstInningsTeamName + ' (' + ispl_teamScore(firstInning).runs + '-' + ispl_teamScore(firstInning).wkts + ')' : '';
+	var secondInningsScoreLabel = secondInning ? secondInningsTeamName + ' (' + ispl_teamScore(secondInning).runs + '-' + ispl_teamScore(secondInning).wkts + ')' : '';
 
 	/* ---------- squad panel: full batting scorecard + full bowling scorecard ---------- */
 	var battingSquad = (inn.battingTeamId == setup.homeTeamId) ? fb_arr(setup.homeSquad).slice() : fb_arr(setup.awaySquad).slice();
@@ -1051,7 +1077,7 @@ function renderIsplFruitBoard(dataToProcess){
 
 	/* ASSEMBLE*/
 	var html = '';
-	html += '<div id="fruit_board">';
+	html += '<div id="fruit_board" class="fb-ispl-board">';
 	var clientLogoFile = $('#client_logo_file').val();
 	html += '<div class="fb-header">';
 	html += '  <div class="fb-logo" style="display:flex;align-items:center;gap:10px;"><img class="fb-logo-image" style="height:46px;width:auto;max-width:54px;object-fit:contain;display:block;" src="resources/Images/doad_logo_header.png" alt="Design on a Dime"> Design on a Dime</div>';
@@ -1126,9 +1152,9 @@ function renderIsplFruitBoard(dataToProcess){
 	if(fb_revisedOversVal !== ''){
 		fb_revisedOversBadge = '<span class="fb-overs"><span class="fb-overs-lab">REVISED OVERS -</span> <span class="fb-overs-val">' + fb_esc(fb_revisedOversVal) + '</span></span>';
 	}
-	html += '<div class="fb-score">' + (isPowerplay?'<span class="fb-pp-badge">POWERPLAY</span>':'') +
+	html += '<div class="fb-score">' + (isPowerplay?'<span class="fb-pp-badge" style="min-width:0 !important;width:30px !important;height:30px !important;padding:0 !important;letter-spacing:0 !important;font-size:18px !important;">P</span>':'') +
 		'<span class="fb-team">' + fb_esc(battingTeamName).toUpperCase() + '</span>' +
-		'<span class="fb-runs">' + fb_safe(inn.totalRuns,'0') + ((inn.totalWickets>=10)?'':('-'+fb_safe(inn.totalWickets,'0'))) + '</span>' +
+		'<span class="fb-runs">' + ispl_teamScore(inn).runs + ((ispl_teamScore(inn).wkts>=10)?'':('-'+ispl_teamScore(inn).wkts)) + '</span>' +
 		'<span class="fb-overs"><span class="fb-overs-lab">OVERS -</span> <span class="fb-overs-val">' + fb_safe(oversStat,'0') + '</span></span>' +
 		fb_revisedOversBadge + '</div>';
 

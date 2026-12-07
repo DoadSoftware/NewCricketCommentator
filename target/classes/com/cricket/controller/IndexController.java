@@ -58,6 +58,7 @@ public class IndexController
 	public static String session_selected_speed = "with_speed";
 	public static String session_selected_review = "with_review";
 	public static String session_selected_client = "";
+	public static String bowlerId = "";
 	public static MatchStats MatchStats;
 	String session_selected_page;
 	boolean bowler_Found = false;
@@ -76,6 +77,7 @@ public class IndexController
 	public static ObjectMapper objectMapper = new ObjectMapper();
 	private static Map<String, Integer> dtBaseRuns = new HashMap<>();
 	private static Map<String, Integer> dtAppliedRuns = new HashMap<>();
+	
 	int bowler = 0;
 
 	/*
@@ -555,7 +557,7 @@ session_Configurations = new Configurations();
 			stats.put("TEAM_NINES", String.valueOf(inn.getTotalNines()));
 			stats.put("TEAM_DOTS", String.valueOf(Functions.countDotBalls(inn.getInningNumber(), session_match.getEventFile().getEvents())));
 			
-			/* ISPL: DOUBLE TROUBLE (challenge over) + ISPL BALL (tape ball) */
+			//ISPL 
 			if (session_match.getSetup().getSpecialMatchRules() != null
 			        && session_match.getSetup().getSpecialMatchRules().equalsIgnoreCase(CricketUtil.ISPL)
 			        && session_match.getEventFile() != null && session_match.getEventFile().getEvents() != null) {
@@ -566,35 +568,17 @@ session_Configurations = new Configurations();
 			        stats.put("ISPL_BALL", String.join("|", CricketFunctions.getTapeBalldetails(
 			                inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match)));
 
-			        int bonusTotal = 0;
-			        for (String row : dtRows) {
-			            if (row == null || row.trim().isEmpty()) continue;
-			            String[] r = row.split(",");
-			            if (r.length < 9) continue;
-			            int ovRuns   = Integer.parseInt(r[2].trim());
-			            int crTarget = Integer.parseInt(r[6].trim());
-			            int ovBalls  = Integer.parseInt(r[8].trim());
-			            if (crTarget <= 0) continue;
-
-			            if (ovRuns >= crTarget) {
-			                bonusTotal += ovRuns;  
-			            } else if (ovBalls >= 6) {
-			                bonusTotal -= (ovRuns / 2);   
+			        int isplBowlerId = 0;
+			        if (inn.getBowlingCard() != null) {
+			            for (BowlingCard boc : inn.getBowlingCard()) {
+			                if (boc.getStatus().equalsIgnoreCase(CricketUtil.CURRENT + CricketUtil.BOWLER) || boc.getStatus().equalsIgnoreCase(CricketUtil.LAST + CricketUtil.BOWLER)) {
+			                    isplBowlerId = boc.getPlayerId();
+			                }
 			            }
-			           
 			        }
-
-			        String dtKey = session_match.getMatch().getMatchFileName() + "_" + inn.getInningNumber();
-			        int currentTotal = inn.getTotalRuns();
-			        Integer applied = dtAppliedRuns.get(dtKey);
-			        if (match_file_change || applied == null || currentTotal != applied) {
-			            dtBaseRuns.put(dtKey, currentTotal);
-			        }
-			        int newTotal = dtBaseRuns.get(dtKey) + bonusTotal;
-			        inn.setTotalRuns(newTotal);
-			        dtAppliedRuns.put(dtKey, newTotal);
-			        stats.put("DT_BONUS_TOTAL", String.valueOf(bonusTotal));
+			        stats.put("TEAM_SCORE", CricketFunctions.getTeamScoreAddBonusRuns( session_match.getEventFile().getEvents(), inn, isplBowlerId, "-", false));
 			    } catch (Exception ex) {
+			        ex.printStackTrace();
 			        stats.put("DOUBLE_TROUBLE", "");
 			        stats.put("ISPL_BALL", "");
 			    }
@@ -686,6 +670,11 @@ session_Configurations = new Configurations();
 					stats.put("RRR", CricketFunctions.generateRunRate(dlsTargetData.getRemaningRuns(), 0, dlsTargetData.getRemaningBall(), 2, session_match));
 					break;
 				}	
+			}
+			// ISPL: "at this stage" must include Double Trouble bonus runs
+			if (CricketUtil.ISPL.equalsIgnoreCase(session_match.getSetup().getSpecialMatchRules())
+			        && stats.get("TEAM_SCORE") != null && !stats.get("TEAM_SCORE").isEmpty()) {
+			    stats.put("TEAM_ATSTAGE", stats.get("TEAM_SCORE"));   // "runs-wickets" with bonus
 			}
 			Inning oppInningForStage = Functions.findOpponentInning(session_match,inn);
 			if(oppInningForStage != null){
