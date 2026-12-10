@@ -16,10 +16,12 @@ function fb_fitDismissals() {
 }
 
 function ispl_teamScore(inn){
-	var ts = fb_statVal(inn, 'TEAM_SCORE');
-	var m = (ts + '').match(/^\s*(\d+)\s*-\s*(\d+)\s*$/);
+	var ts = (fb_statVal(inn, 'TEAM_SCORE') + '').trim();
+	var wk = parseInt(fb_safe(inn ? inn.totalWickets : 0, '0'), 10) || 0;
+	var m = ts.match(/^(\d+)\s*-\s*(\d+)$/);
 	if(m){ return { runs: m[1], wkts: parseInt(m[2], 10) }; }
-	return { runs: fb_safe(inn ? inn.totalRuns : 0, '0'), wkts: parseInt(fb_safe(inn ? inn.totalWickets : 0, '0'), 10) || 0 };
+	if(/^\d+$/.test(ts)){ return { runs: ts, wkts: wk }; } 
+	return { runs: fb_safe(inn ? inn.totalRuns : 0, '0'), wkts: wk };
 }
 function fb_findSquadName(dataToProcess, playerId){
 	var lists = [
@@ -304,9 +306,8 @@ function fb_getTargetData(dataToProcess, inn){
 	}
 
 	var firstInn = fb_inningByNumber(dataToProcess, 1);
-	var target = firstInn ? ((parseInt(fb_safe(firstInn.totalRuns,'0'),10) || 0) + 1) : 0;
-
-	var currentRuns = parseInt(fb_safe(inn.totalRuns,'0'),10) || 0;
+	var target = firstInn ? ((parseInt(ispl_teamScore(firstInn).runs,10) || 0) + 1) : 0;
+	var currentRuns = parseInt(ispl_teamScore(inn).runs,10) || 0;
 	var remaningRuns = target - currentRuns;
 	var totalOversLimit = parseInt(dataToProcess.setup.oversPerInnings || dataToProcess.setup.totalOvers, 10) || 20;
 	var totalMatchBalls = totalOversLimit * ballsPerOver;
@@ -1130,17 +1131,23 @@ function renderIsplFruitBoard(dataToProcess){
 			'<td class="fb-tbl-pship">' + bat2.pship + '</td>'+
 		'</tr>' +
 	    '</table></div>';
+		
+		var isplBpo = parseInt(setup.ballsPerOver, 10) || 6;
+		var isplBalls = ispl_overToBalls(oversStat, isplBpo);
+		var isplCrr = (isplBalls && isplBalls > 0)
+			? fb_generateRunRate(parseInt(ispl_teamScore(inn).runs, 10) || 0, 0, isplBalls, 2, isplBpo)
+			: fb_safe(inn.runRate, '-');
 
 	/* --- CRR / P'SHIP stacked column --- */
 	if(inn.inningNumber == 2){
 		var targetData = fb_getTargetData(dataToProcess, inn);
 		var rrr = (targetData.remaningRuns <= 0) ? '-' : fb_generateRunRate(targetData.remaningRuns, 0, targetData.remaningBall, 2, targetData.ballsPerOver);
 		html += '<div class="fb-crr fb-crr-split">' +
-			'<div class="fb-crr-half"><span class="fb-crr-lab">CRR: </span><span class="fb-crr-val">' + fb_safe(inn.runRate,'-') + '</span></div>' +
+			'<div class="fb-crr-half"><span class="fb-crr-lab">CRR: </span><span class="fb-crr-val">' + isplCrr + '</span></div>' +
 			'<div class="fb-crr-half"><span class="fb-crr-lab">RRR: </span><span class="fb-crr-val">' + rrr + '</span></div>' +
 			'</div>';
 	} else {
-		html += '<div class="fb-crr">CRR&nbsp;:&nbsp;' + fb_safe(inn.runRate,'-') + '</div>';
+		html += '<div class="fb-crr">CRR&nbsp;:&nbsp;' + isplCrr + '</div>';
 	}
 	/* --- P'SHIP column --- */
 	html += '<div class="fb-pship"><span class="fb-label">P\'SHIP: </span><span class="fb-val">' + (lastPship?fb_safe(lastPship.totalRuns,'0'):'-') + '</span><span class="fb-val-sub">' + (lastPship?fb_safe(lastPship.totalBalls,'0'):'0') + '</span></div>';
@@ -1173,7 +1180,7 @@ function renderIsplFruitBoard(dataToProcess){
 		    } else {
 		        var firstInnForTarget = fb_inningByNumber(dataToProcess, 1);
 		        if(firstInnForTarget){
-		            targetForInfoBar = (parseInt(fb_safe(firstInnForTarget.totalRuns,'0'),10) || 0) + 1;
+		            targetForInfoBar = (parseInt(ispl_teamScore(firstInnForTarget).runs,10) || 0) + 1;
 		        }
 		    }
 		}
