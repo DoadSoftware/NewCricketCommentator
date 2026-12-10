@@ -224,8 +224,7 @@ function fb_teamName(dataToProcess, teamId){
 }
 
 /* ball-by-ball chip*/
-function fb_ballChip(raw){
-
+function fb_ballChip(raw, speed){
     var txt = (raw + '').trim();
     txt = txt.replace(/PENALTY_[YN]/gi, 'PN');
     txt = txt.replace(/PN_[YN]/gi, 'PN');
@@ -239,7 +238,8 @@ function fb_ballChip(raw){
     else if (/wd|nb/i.test(txt)) {
         cls += ' extra';
     }
-    return '<span class="' + cls + '">' + fb_esc(txt) + '</span>';
+    return '<span class="fb-ball-item"><span class="' + cls + '">' + fb_esc(txt) + '</span>' +
+        '<small class="fb-ball-speed">' + (speed ? fb_esc(speed) : '&nbsp;') + '</small></span>';
 }
 
 /* Required Run Rate*/
@@ -633,9 +633,13 @@ function renderFruitBoard(dataToProcess){
 	var lastBallSpeed = fb_statVal(inn, 'SPEED');
 	var speedBadgeHtml = lastBallSpeed ? ('<span class="fb-lastball-speed"><i class="fas fa-tachometer-alt"></i>' + fb_esc(lastBallSpeed) + '</span>') : '';
 	var ballsRaw = fb_statVal(inn, 'OVER');
-	var ballCount = ballsRaw ? ballsRaw.split(',').filter(function(b){
-	        return (b + '').trim() !== '';
-	    }).length : 0;
+	var speedsRaw = fb_statVal(inn, 'ThisOverSpeeds');
+	var ballSpeeds = Array.isArray(speedsRaw) ? speedsRaw.slice().reverse() :
+	    (speedsRaw ? String(speedsRaw).split(',').reverse() : []);
+	var ballValues = ballsRaw ? ballsRaw.split(',') : [];
+	var ballCount = ballValues.filter(function(b){
+	    return (b + '').trim() !== '';
+	}).length;
 	var ballChipClass = 'fb-events-normal';
 	if (ballCount > 8 && ballCount <= 10) {
 	    ballChipClass = 'fb-events-small';
@@ -646,9 +650,10 @@ function renderFruitBoard(dataToProcess){
 	else if (ballCount > 12) {
 	    ballChipClass = 'fb-events-tiny';
 	}
-	var ballChips = ballsRaw ? ballsRaw.split(',').map(fb_ballChip).join('') : '';
+	var ballChips = ballValues.map(function(ball, index){
+	    return fb_ballChip(ball, ballSpeeds[index] || '');
+	}).join('');
 	var lastBoundaryBalls = fb_statVal(inn,'BOUNDARY');
-
 	/* ---------- phase wise score ---------- */
 	var fb_isODI = String(setup.matchType || '').trim().toUpperCase() === 'OD';
 	var ph1Label = fb_isODI ? '1-9'  : '1-6';

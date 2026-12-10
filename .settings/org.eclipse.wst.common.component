@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?><project-modules id="moduleCoreId" project-version="1.5.0">
-                                                                                                                                                                                                                
+                                                                                                                                                                                                                    
     
     
     
@@ -50,8 +50,10 @@
     
     
     
-    <wb-module deploy-name="NewCricketCommentator-2.14">
-                                                                                                                                                                                                                                                                                                                                                                                                                                
+    
+    <wb-module deploy-name="NewCricketCommentator-2.50">
+                                                                                                                                                                                                                                                                                                                                                                                                                                        
+        
         
         
         
@@ -103,7 +105,8 @@
         
         
         <wb-resource deploy-path="/" source-path="/target/m2e-wtp/web-resources"/>
-                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                        
+        
         
         
         
@@ -155,7 +158,8 @@
         
         
         <wb-resource deploy-path="/" source-path="/WebContent" tag="defaultRootSource"/>
-                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                                                                                                                                                                                                                                                                                                                                                                                                                        
+        
         
         
         
@@ -207,14 +211,17 @@
         
         
         <wb-resource deploy-path="/WEB-INF/classes" source-path="/src"/>
-        <dependent-module archiveName="NewCricketLibrary-4.31.jar" deploy-path="/WEB-INF/lib" handle="module:/resource/NewCricketLibrary/NewCricketLibrary">
+        <dependent-module archiveName="NewCricketLibrary-4.65.jar" deploy-path="/WEB-INF/lib" handle="module:/resource/NewCricketLibrary/NewCricketLibrary">
             <dependency-type>uses</dependency-type>
         </dependent-module>
-                
+                        
+        
         <property name="java-output-path" value="/NewCricketCommentator/target/classes"/>
-                
+                        
+        
         <property name="context-root" value="NewCricketCommentator"/>
-                                                                                                                                                                                                                                                                                                                                                                                                                            
+                                                                                                                                                                                                                                                                                                                                                                                                                                    
+    
     
     
     
@@ -266,7 +273,8 @@
     
     
     </wb-module>
-                                                                                                                                                                                                            
+                                                                                                                                                                                                                
+
 
 
 

@@ -12,7 +12,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -30,12 +29,12 @@ import com.cricket.containers.Configurations;
 import com.cricket.containers.Functions;
 import com.cricket.model.BattingCard;
 import com.cricket.model.BowlingCard;
+import com.cricket.model.Event;
 import com.cricket.model.EventFile;
 import com.cricket.model.Ground;
 import com.cricket.model.Inning;
 import com.cricket.model.Match;
 import com.cricket.model.MatchStats;
-import com.cricket.model.MatchStatsData;
 import com.cricket.model.MatchAllData;
 import com.cricket.model.Player;
 import com.cricket.model.Review;
@@ -70,13 +69,10 @@ public class IndexController
 	private static long lastSpeedFileTimeStamp = 0;
 	private static long speedDisplayUntil = 0;
 	private static String currentSpeed = "-";
-	private static Map<Integer, MatchStatsData> battingBestScores = new LinkedHashMap<>();
 	public static List<Team> session_team = new ArrayList<>();
 	public static List<Ground> session_ground = new ArrayList<>();
 	public static List<Player> session_players = new ArrayList<>();
 	public static ObjectMapper objectMapper = new ObjectMapper();
-	private static Map<String, Integer> dtBaseRuns = new HashMap<>();
-	private static Map<String, Integer> dtAppliedRuns = new HashMap<>();
 	
 	int bowler = 0;
 
@@ -490,7 +486,7 @@ session_Configurations = new Configurations();
 									session_match.getEventFile().getEvents()));
 						}
 						if(inn.getFallsOfWickets() != null) {
-							if(inn.getFallsOfWickets().size() >=0) {
+							if(inn.getFallsOfWickets().size() > 0) {
 								if(inn.getFallsOfWickets().get(inn.getFallsOfWickets().size() -1).getFowPlayerID() == bc.getPlayerId()) {
 									stats.put("BATSMAN_OUT",  CricketFunctions.getScoreTypeData(CricketUtil.BATSMAN,session_match, inn.getInningNumber(), bc.getPlayerId(),",",
 											session_match.getEventFile().getEvents()));
@@ -502,7 +498,26 @@ session_Configurations = new Configurations();
 					//stats.put(CricketUtil.PLURAL,CricketFunctions.Plural(inn.getTotalOvers()));
 					if (inn.getBowlingCard() != null) {
 					    stats.put("PREVIOUS_BOWLER", CricketFunctions.previousBowler(session_match,session_match.getEventFile().getEvents()));
-					    stats.put("OTHER_BOWLER", CricketFunctions.otherBowler(session_match,session_match.getEventFile().getEvents()));
+					    if (CricketUtil.ISPL.equalsIgnoreCase(session_match.getSetup().getSpecialMatchRules())) {
+					    int otherMainId = 0;
+					    for (BowlingCard boc : inn.getBowlingCard()) {
+					        if (boc.getStatus().equalsIgnoreCase(CricketUtil.CURRENT + CricketUtil.BOWLER)
+					                || boc.getStatus().equalsIgnoreCase(CricketUtil.LAST + CricketUtil.BOWLER)) {
+					            otherMainId = boc.getPlayerId();
+					        }
+					    }
+					    List<Event> otherEvents = session_match.getEventFile().getEvents();
+					    int otherEnd = otherEvents.size();
+					    while (otherEnd > 0) {
+					        Event e = otherEvents.get(otherEnd - 1);
+					        if (e.getEventInningNumber() == inn.getInningNumber() && e.getEventType().equalsIgnoreCase(CricketUtil.END_OVER)
+					                && e.getEventBowlerNo() != otherMainId) break;
+					        otherEnd--;
+					    }
+					    stats.put("OTHER_BOWLER", CricketFunctions.previousBowler(session_match, otherEvents.subList(0, otherEnd)));
+					    } else {
+					        stats.put("OTHER_BOWLER", CricketFunctions.otherBowler(session_match, session_match.getEventFile().getEvents()));
+					    }
 					} else {
 					    stats.put("PREVIOUS_BOWLER", "");
 					    stats.put("OTHER_BOWLER", "");
@@ -535,10 +550,19 @@ session_Configurations = new Configurations();
 								+ (thisOverWickets > 0 ? " & " + thisOverWickets + " WICKET" + CricketFunctions.Plural(thisOverWickets) : "");
 						stats.put(CricketUtil.OVER, overText);
 						stats.put("ThisOver", thisOverText);
+						stats.put("ThisOverSpeeds", MatchStats.getThisOverSpeeds() == null ? "" : String.join(",", MatchStats.getThisOverSpeeds()));
 						// Last 30 balls summary -> "LAST_30_BALLS" key
 						int ballsBowled = (inn.getTotalOvers() * 6) + inn.getTotalBalls();
 						int lastBallsCount = ballsBowled < 30 ? ballsBowled : 30;
+						List<Event> nines = new ArrayList<Event>();
+						for (Event e : session_match.getEventFile().getEvents()) {
+						    if (e.getEventType().equalsIgnoreCase(CricketUtil.NINE)) {
+						        nines.add(e);
+						        e.setEventType(CricketUtil.SIX);   // temporary, its runs stay 9
+						    }
+						}
 						String[] last30Parts = CricketFunctions.getlastthirtyballsdata(session_match, ",", session_match.getEventFile().getEvents(), lastBallsCount).split(",");
+						nines.forEach(e -> e.setEventType(CricketUtil.NINE));
 						int last30Runs = Integer.parseInt(last30Parts[0]);
 						int last30Wickets = Integer.parseInt(last30Parts[1]);
 						String last30Text = "LAST " + lastBallsCount + " BALLS: " + last30Runs + " RUN" + CricketFunctions.Plural(last30Runs)
@@ -562,11 +586,34 @@ session_Configurations = new Configurations();
 			        && session_match.getSetup().getSpecialMatchRules().equalsIgnoreCase(CricketUtil.ISPL)
 			        && session_match.getEventFile() != null && session_match.getEventFile().getEvents() != null) {
 			    try {
-			        List<String> dtRows = new ArrayList<String>(CricketFunctions.getChallengeRunsDetails(
-			                inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match));
-			        stats.put("DOUBLE_TROUBLE", String.join("|", dtRows));
-			        stats.put("ISPL_BALL", String.join("|", CricketFunctions.getTapeBalldetails(
-			                inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match)));
+			    	Map<Event, String> byes = new HashMap<Event, String>();
+			    	for (Event e : session_match.getEventFile().getEvents()) {
+			    	    if (e.getEventType().equalsIgnoreCase(CricketUtil.BYE) || e.getEventType().equalsIgnoreCase(CricketUtil.LEG_BYE)) {
+			    	        byes.put(e, e.getEventType());
+			    	        e.setEventType(CricketUtil.ONE);   // temporary, so the runs are counted
+			    	    }
+			    	}
+			    	try {
+			    	    stats.put("DOUBLE_TROUBLE", String.join("|", CricketFunctions.getChallengeRunsDetails(
+			    	            inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match)));
+			    	} finally {
+			    	    byes.forEach((e, type) -> e.setEventType(type));   // always put the original type back
+			    	}
+			    	Map<Event, Integer> anyByes = new HashMap<Event, Integer>();
+			    	for (Event e : session_match.getEventFile().getEvents()) {
+			    	    if (CricketUtil.LOG_ANY_BALL.equalsIgnoreCase(e.getEventType())
+			    	            && (CricketUtil.BYE.equalsIgnoreCase(e.getEventSubExtra())
+			    	                    || CricketUtil.LEG_BYE.equalsIgnoreCase(e.getEventSubExtra()))) {
+			    	        anyByes.put(e, e.getEventSubExtraRuns());
+			    	        e.setEventSubExtraRuns(0);   // temporary, byes are not the bowler's runs
+			    	    }
+			    	}
+			    	try {
+			    	    stats.put("ISPL_BALL", String.join("|", CricketFunctions.getTapeBalldetails(
+			    	            inn.getInningNumber(), session_match.getEventFile().getEvents(), session_match)));
+			    	} finally {
+			    	    anyByes.forEach((e, runs) -> e.setEventSubExtraRuns(runs));
+			    	}
 
 			        int isplBowlerId = 0;
 			        if (inn.getBowlingCard() != null) {
@@ -576,7 +623,15 @@ session_Configurations = new Configurations();
 			                }
 			            }
 			        }
-			        stats.put("TEAM_SCORE", CricketFunctions.getTeamScoreAddBonusRuns( session_match.getEventFile().getEvents(), inn, isplBowlerId, "-", false));
+			        List<Event> scoreEvents = session_match.getEventFile().getEvents();
+			        int scoreEnd = scoreEvents.size();
+			        for (int i = scoreEvents.size() - 1; i >= 0; i--) {
+			            Event e = scoreEvents.get(i);
+			            if (e.getEventInningNumber() != inn.getInningNumber()) continue;
+			            if (e.getEventType().equalsIgnoreCase(CricketUtil.END_OVER)) { scoreEnd = i + 1; break; }
+			            if (e.getEventType().equalsIgnoreCase(CricketUtil.CHANGE_BOWLER)) break;
+			        }
+			        stats.put("TEAM_SCORE", CricketFunctions.getTeamScoreAddBonusRuns(scoreEvents.subList(0, scoreEnd), inn, isplBowlerId, "-", false));
 			    } catch (Exception ex) {
 			        ex.printStackTrace();
 			        stats.put("DOUBLE_TROUBLE", "");

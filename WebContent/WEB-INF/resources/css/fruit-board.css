@@ -1706,3 +1706,16 @@ text-align: right;
 .fb-side-list::-webkit-scrollbar, .fb-side-list-bowl::-webkit-scrollbar{ width:6px; }
 .fb-side-list::-webkit-scrollbar-thumb, .fb-side-list-bowl::-webkit-scrollbar-thumb{ background: var(--spl-gold-400); border-radius:3px; }
 .fb-side-list::-webkit-scrollbar-track, .fb-side-list-bowl::-webkit-scrollbar-track{ background: var(--spl-navy-800); }
+.fb-ball-item {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    vertical-align: top;
+    gap: 2px;
+}
+.fb-ball-speed {
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 700;
+}
