@@ -46,6 +46,7 @@ import com.cricket.util.CricketUtil;
 import com.fasterxml.jackson.core.exc.StreamWriteException;
 import com.fasterxml.jackson.databind.DatabindException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 @Controller
 public class IndexController
 {
@@ -550,7 +551,11 @@ session_Configurations = new Configurations();
 								+ (thisOverWickets > 0 ? " & " + thisOverWickets + " WICKET" + CricketFunctions.Plural(thisOverWickets) : "");
 						stats.put(CricketUtil.OVER, overText);
 						stats.put("ThisOver", thisOverText);
-						stats.put("ThisOverSpeeds", MatchStats.getThisOverSpeeds() == null ? "" : String.join(",", MatchStats.getThisOverSpeeds()));
+						if ("without_speed".equalsIgnoreCase(session_selected_speed)) {
+						    stats.put("ThisOverSpeeds", "");
+						} else {
+						    stats.put("ThisOverSpeeds", MatchStats.getThisOverSpeeds() == null ? "" : String.join(",", MatchStats.getThisOverSpeeds()));
+						}
 						// Last 30 balls summary -> "LAST_30_BALLS" key
 						int ballsBowled = (inn.getTotalOvers() * 6) + inn.getTotalBalls();
 						int lastBallsCount = ballsBowled < 30 ? ballsBowled : 30;
