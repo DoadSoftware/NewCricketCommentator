@@ -60,6 +60,7 @@
 			
 			            <option value="with_speed">With Speed</option>
 			            <option value="without_speed">Without Speed</option>
+			             <option value="without_ThisOver_speed">Without This Over Speed</option>
 			
 			        </select>
 			    </div>

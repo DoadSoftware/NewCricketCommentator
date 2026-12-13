@@ -551,7 +551,7 @@ session_Configurations = new Configurations();
 								+ (thisOverWickets > 0 ? " & " + thisOverWickets + " WICKET" + CricketFunctions.Plural(thisOverWickets) : "");
 						stats.put(CricketUtil.OVER, overText);
 						stats.put("ThisOver", thisOverText);
-						if ("without_speed".equalsIgnoreCase(session_selected_speed)) {
+						if ("without_ThisOver_speed".equalsIgnoreCase(session_selected_speed) || "without_speed".equalsIgnoreCase(session_selected_speed)) {
 						    stats.put("ThisOverSpeeds", "");
 						} else {
 						    stats.put("ThisOverSpeeds", MatchStats.getThisOverSpeeds() == null ? "" : String.join(",", MatchStats.getThisOverSpeeds()));
